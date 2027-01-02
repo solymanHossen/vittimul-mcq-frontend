@@ -11,13 +11,10 @@ import {
 } from "@tanstack/react-query"
 import {
   AlertCircle,
-  AlertTriangle,
   ArrowRight,
   BookOpen,
   Calendar,
   Check,
-  CheckCircle2,
-  ClipboardCheck,
   ClipboardList,
   Database,
   FilterX,
@@ -26,10 +23,8 @@ import {
   Pencil,
   Pin,
   PinOff,
-  PlayCircle,
   Plus,
   RotateCcw,
-  StickyNote,
   Target,
   Trash2,
 } from "lucide-react"
@@ -103,42 +98,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { AddPreparationDialog } from "@/components/platform/preparation-dialog"
 
 export const PREPARATION_KINDS = {
-  STUDY: {
-    label: "পড়ব",
-    action: "পড়ুন",
-    icon: BookOpen,
-    tileClass: "bg-accent text-accent-text",
-  },
-  EXAM: {
-    label: "পরীক্ষা",
-    action: "পরীক্ষা দিন",
-    icon: ClipboardList,
-    tileClass: "bg-primary/10 text-primary",
-  },
-  PRACTICE: {
-    label: "অনুশীলন",
-    action: "শুরু করুন",
-    icon: Target,
-    tileClass: "bg-success-subtle text-success",
-  },
-  PAPER: {
-    label: "প্রশ্নব্যাংক",
-    action: "খুলুন",
-    icon: Database,
-    tileClass: "bg-warning-subtle text-warning",
-  },
-  MISTAKES: {
-    label: "ভুল প্রশ্ন",
-    action: "সংশোধন করুন",
-    icon: AlertCircle,
-    tileClass: "bg-destructive-subtle text-destructive-text",
-  },
-  REVIEW: {
-    label: "প্রশ্নের সেট",
-    action: "রিভিউ করুন",
-    icon: Layers,
-    tileClass: "bg-accent text-accent-text",
-  },
+  STUDY: { label: "পড়ব", action: "পড়ুন", icon: BookOpen },
+  EXAM: { label: "পরীক্ষা", action: "পরীক্ষা দিন", icon: ClipboardList },
+  PRACTICE: { label: "অনুশীলন", action: "শুরু করুন", icon: Target },
+  PAPER: { label: "প্রশ্নব্যাংক", action: "খুলুন", icon: Database },
+  MISTAKES: { label: "ভুল প্রশ্ন", action: "সংশোধন করুন", icon: AlertCircle },
+  REVIEW: { label: "প্রশ্নের সেট", action: "রিভিউ করুন", icon: Layers },
 } as const
 
 const VALID_KINDS = new Set([
@@ -180,6 +145,90 @@ function getTargetDateLabel(
     return { text: `মেয়াদোত্তীর্ণ (${iso})`, tone: "overdue" }
   }
   return { text: iso, tone: "upcoming" }
+}
+
+function getLiveSummary(
+  item: PreparationItem,
+  nowMs: number
+): { text: string; tone: "default" | "accent" | "success" | "warning" | "destructive" } | null {
+  const live = item.live
+  if (!live) return null
+
+  if (item.kind === "EXAM") {
+    if (live.inProgressAttemptId) {
+      return { text: "চলমান পরীক্ষা", tone: "accent" }
+    }
+    if ((live.attemptCount ?? 0) > 0) {
+      const scorePart =
+        live.bestScoreCenti !== null && live.bestScoreCenti !== undefined
+          ? ` · Best ${formatCentiMarks(live.bestScoreCenti)}`
+          : live.hasSealedResult
+            ? " · ফলাফল অপেক্ষমাণ"
+            : ""
+      return { text: `Taken ${live.attemptCount}×${scorePart}`, tone: "default" }
+    }
+    if (typeof live.startsAtMs === "number" && live.startsAtMs > nowMs) {
+      return {
+        text: `শুরু: ${new Date(live.startsAtMs).toLocaleDateString()}`,
+        tone: "warning",
+      }
+    }
+    return null
+  }
+
+  if (item.kind === "STUDY") {
+    const parts: string[] = []
+    if (typeof live.masteryPercent === "number") {
+      parts.push(`${live.masteryPercent}% দক্ষতা`)
+    }
+    if (typeof live.videosTotal === "number" && live.videosTotal > 0) {
+      parts.push(`${live.videosWatched ?? 0}/${live.videosTotal} ভিডিও`)
+    }
+    if (!parts.length) return null
+    const allDone =
+      (live.masteryPercent ?? 0) >= 70 ||
+      (typeof live.videosTotal === "number" &&
+        live.videosTotal > 0 &&
+        (live.videosWatched ?? 0) >= live.videosTotal)
+    return { text: parts.join(" · "), tone: allDone ? "success" : "accent" }
+  }
+
+  if (item.kind === "PRACTICE") {
+    if (typeof live.masteryPercent !== "number") return null
+    return {
+      text: `${live.masteryPercent}% দক্ষতা`,
+      tone: live.masteryPercent >= 70 ? "success" : "accent",
+    }
+  }
+
+  if (item.kind === "REVIEW" && typeof live.totalCards === "number") {
+    if ((live.dueCards ?? 0) > 0 || (live.newCards ?? 0) > 0) {
+      return {
+        text: `${live.dueCards ?? 0} বাকি · ${live.newCards ?? 0} নতুন`,
+        tone: "default",
+      }
+    }
+    return {
+      text: live.totalCards > 0 ? "সব কার্ড রিভিউ সম্পন্ন" : "কার্ড নেই",
+      tone: live.totalCards > 0 ? "success" : "default",
+    }
+  }
+
+  if (item.kind === "PAPER" && live.isRead) {
+    return { text: "পড়া হয়েছে", tone: "success" }
+  }
+
+  if (item.kind === "MISTAKES" && typeof live.mistakeCount === "number") {
+    return {
+      text:
+        live.mistakeCount > 0
+          ? `${live.mistakeCount}টি ভুল প্রশ্ন বাকি`
+          : "কোনো ভুল বাকি নেই",
+      tone: live.mistakeCount > 0 ? "destructive" : "success",
+    }
+  }
+
+  return null
 }
 
 export function PreparationClient() {
@@ -519,7 +568,7 @@ export function PreparationClient() {
     ? items.filter((item) => !item.pinned || item.completed)
     : items
 
-  const renderItemCard = (
+  const renderRow = (
     item: PreparationItem,
     HeadingTag: "h2" | "h3" = "h2"
   ) => {
@@ -527,6 +576,7 @@ export function PreparationClient() {
     const Icon = details.icon
     const unavailable = item.available === false
     const live = item.live
+    const liveSummary = getLiveSummary(item, nowMs)
     const dateMeta = getTargetDateLabel(
       item.targetDateIso ?? null,
       item.completed
@@ -534,11 +584,6 @@ export function PreparationClient() {
     const busy =
       (update.isPending && update.variables?.id === item.id) ||
       (remove.isPending && remove.variables === item.id)
-
-    const isUpcomingExam =
-      item.kind === "EXAM" &&
-      typeof live?.startsAtMs === "number" &&
-      live.startsAtMs > nowMs
 
     const hasResume = item.kind === "EXAM" && Boolean(live?.inProgressAttemptId)
     const primaryCtaLabel = hasResume
@@ -553,9 +598,8 @@ export function PreparationClient() {
       <li
         key={item.id}
         className={cn(
-          "flex flex-col gap-3.5 rounded-xl border border-border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] duration-150 hover:border-primary/30 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5",
-          item.pinned && !item.completed && "border-primary/35",
-          (item.completed || unavailable) && "bg-surface-elevated/80"
+          "flex flex-col gap-3 px-4 py-4 transition-colors duration-150 hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5",
+          item.pinned && !item.completed && "bg-accent/15 hover:bg-accent/25"
         )}
       >
         <div className="flex min-w-0 flex-1 items-start gap-3.5">
@@ -572,182 +616,101 @@ export function PreparationClient() {
             className="mt-1 size-5 shrink-0 rounded-md"
           />
 
-          <span
-            aria-hidden="true"
-            className={cn(
-              "hidden size-10 shrink-0 items-center justify-center rounded-lg sm:flex",
-              unavailable ? "bg-warning-subtle text-warning" : details.tileClass
-            )}
-          >
-            <Icon className="size-5" />
-          </span>
-
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <HeadingTag
-              className={cn(
-                "font-display text-lg leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl",
-                (item.completed || unavailable) && "text-muted-foreground",
-                item.completed && !unavailable && "line-through"
-              )}
-            >
-              {item.title}
-            </HeadingTag>
-
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm font-semibold text-muted-foreground tabular-nums">
-              <Badge variant="secondary" className="rounded-md px-2 py-0.5 text-xs">
-                <Icon className="size-3.5 sm:hidden" aria-hidden="true" />
-                {details.label}
-              </Badge>
-
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {/* Title */}
+            <div className="flex items-start gap-2">
+              <HeadingTag
+                className={cn(
+                  "font-display text-base leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg",
+                  (item.completed || unavailable) && "text-muted-foreground",
+                  item.completed && !unavailable && "line-through"
+                )}
+              >
+                {item.title}
+              </HeadingTag>
               {item.pinned && !item.completed && (
-                <Badge variant="accent" className="rounded-md px-2 py-0.5 text-xs">
-                  <Pin className="size-3" aria-hidden="true" />
-                  আজকের ফোকাস
-                </Badge>
+                <Pin
+                  className="mt-1 size-3.5 shrink-0 text-primary"
+                  aria-label="আজকের ফোকাস"
+                />
+              )}
+            </div>
+
+            {/* Quiet inline meta line */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
+              <span className="inline-flex items-center gap-1 text-foreground/80">
+                <Icon className="size-3.5 text-primary" aria-hidden="true" />
+                {details.label}
+              </span>
+
+              {item.subtitle && (
+                <>
+                  <span aria-hidden="true" className="opacity-45">
+                    ·
+                  </span>
+                  <span>{item.subtitle}</span>
+                </>
+              )}
+
+              {liveSummary && (
+                <>
+                  <span aria-hidden="true" className="opacity-45">
+                    ·
+                  </span>
+                  <span
+                    className={cn(
+                      "font-bold",
+                      liveSummary.tone === "success" && "text-success",
+                      liveSummary.tone === "accent" && "text-accent-text",
+                      liveSummary.tone === "warning" && "text-warning",
+                      liveSummary.tone === "destructive" &&
+                        "text-destructive-text",
+                      liveSummary.tone === "default" && "text-foreground"
+                    )}
+                  >
+                    {liveSummary.text}
+                  </span>
+                </>
               )}
 
               {dateMeta && (
-                <Badge
-                  variant={
-                    dateMeta.tone === "overdue"
-                      ? "warning"
-                      : dateMeta.tone === "today"
-                        ? "accent"
-                        : "outline"
-                  }
-                  className="rounded-md px-2 py-0.5 text-xs tabular-nums"
-                >
-                  <Calendar className="size-3" aria-hidden="true" />
-                  {dateMeta.text}
-                </Badge>
-              )}
-
-              {item.completed && !unavailable && (
-                <Badge variant="success" className="rounded-md px-2 py-0.5 text-xs">
-                  সম্পন্ন
-                </Badge>
+                <>
+                  <span aria-hidden="true" className="opacity-45">
+                    ·
+                  </span>
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 font-bold",
+                      dateMeta.tone === "overdue" && "text-warning",
+                      dateMeta.tone === "today" && "text-accent-text"
+                    )}
+                  >
+                    <Calendar className="size-3" aria-hidden="true" />
+                    {dateMeta.text}
+                  </span>
+                </>
               )}
 
               {unavailable && (
-                <Badge variant="warning" className="rounded-md px-2 py-0.5 text-xs">
-                  <AlertTriangle className="size-3" aria-hidden="true" />
+                <Badge variant="warning" className="rounded-md px-1.5 py-0">
                   উপলব্ধ নয়
                 </Badge>
               )}
-
-              {item.subtitle && (
-                <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
-                  {item.subtitle}
-                </span>
-              )}
-
-              {item.kind === "EXAM" && hasResume && (
-                <Badge variant="accent" className="rounded-md px-2 py-0.5 text-xs">
-                  চলমান পরীক্ষা
-                </Badge>
-              )}
-
-              {item.kind === "EXAM" && (live?.attemptCount ?? 0) > 0 && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-foreground sm:text-sm">
-                  <ClipboardCheck
-                    className="size-3.5 text-accent-text"
-                    aria-hidden="true"
-                  />
-                  Taken {live!.attemptCount}×
-                  {live?.bestScoreCenti !== null &&
-                  live?.bestScoreCenti !== undefined
-                    ? ` · Best ${formatCentiMarks(live.bestScoreCenti)}`
-                    : live?.hasSealedResult
-                      ? " · ফলাফল অপেক্ষমাণ"
-                      : ""}
-                </span>
-              )}
-
-              {isUpcomingExam && live?.startsAtMs && (
-                <span className="text-xs font-bold text-warning sm:text-sm">
-                  শুরু: {new Date(live.startsAtMs).toLocaleDateString()}
-                </span>
-              )}
-
-              {(item.kind === "STUDY" || item.kind === "PRACTICE") &&
-                typeof live?.masteryPercent === "number" && (
-                  <span
-                    className={cn(
-                      "text-xs font-bold sm:text-sm",
-                      live.masteryPercent >= 70
-                        ? "text-success"
-                        : "text-accent-text"
-                    )}
-                  >
-                    {live.masteryPercent}% দক্ষতা
-                  </span>
-                )}
-
-              {item.kind === "STUDY" &&
-                typeof live?.videosTotal === "number" &&
-                live.videosTotal > 0 && (
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 text-xs font-bold sm:text-sm",
-                      (live.videosWatched ?? 0) >= live.videosTotal
-                        ? "text-success"
-                        : "text-foreground"
-                    )}
-                  >
-                    <PlayCircle className="size-3.5" aria-hidden="true" />
-                    {live.videosWatched ?? 0}/{live.videosTotal} ভিডিও দেখা হয়েছে
-                  </span>
-                )}
-
-              {item.kind === "REVIEW" && typeof live?.totalCards === "number" && (
-                <span className="text-xs font-bold text-foreground sm:text-sm">
-                  {(live.dueCards ?? 0) > 0 || (live.newCards ?? 0) > 0
-                    ? `${live.dueCards ?? 0} বাকি · ${live.newCards ?? 0} নতুন`
-                    : live.totalCards > 0
-                      ? "সব কার্ড রিভিউ সম্পন্ন"
-                      : "কার্ড নেই"}
-                </span>
-              )}
-
-              {item.kind === "PAPER" && live?.isRead && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-success sm:text-sm">
-                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                  পড়া হয়েছে
-                </span>
-              )}
-
-              {item.kind === "MISTAKES" &&
-                typeof live?.mistakeCount === "number" && (
-                  <span
-                    className={cn(
-                      "text-xs font-bold sm:text-sm",
-                      live.mistakeCount > 0
-                        ? "text-destructive-text"
-                        : "text-success"
-                    )}
-                  >
-                    {live.mistakeCount > 0
-                      ? `${live.mistakeCount}টি ভুল প্রশ্ন বাকি`
-                      : "কোনো ভুল বাকি নেই"}
-                  </span>
-                )}
             </div>
 
+            {/* Personal Note (quiet single line, no heavy box) */}
             {item.note && (
-              <p className="mt-0.5 inline-flex w-fit max-w-full items-start gap-2 rounded-lg bg-muted/45 px-3 py-1.5 text-sm font-medium text-foreground">
-                <StickyNote
-                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span className="wrap-anywhere">{item.note}</span>
+              <p className="mt-0.5 text-sm font-medium wrap-anywhere text-muted-foreground">
+                {item.note}
               </p>
             )}
 
+            {/* Ready-to-complete 1-click prompt */}
             {live?.readyToComplete && !item.completed && !unavailable && (
               <div className="pt-1">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="xs"
                   disabled={busy}
                   onClick={() =>
@@ -756,7 +719,7 @@ export function PreparationClient() {
                       patch: { completed: true },
                     })
                   }
-                  className="border-success/35 bg-success-subtle text-success hover:border-success/50 hover:bg-success-subtle/80"
+                  className="h-7 bg-success-subtle px-2.5 text-xs font-bold text-success hover:bg-success-subtle/80 hover:text-success"
                 >
                   <Check data-icon="inline-start" aria-hidden="true" />
                   কাজটি হয়েছে — সম্পন্ন মার্ক করুন
@@ -766,46 +729,13 @@ export function PreparationClient() {
           </div>
         </div>
 
+        {/* Minimal Row Action: 1 primary CTA + 1 overflow menu */}
         <div className="flex shrink-0 items-center justify-end gap-1.5 pl-8 sm:pl-0">
-          {!unavailable && !item.completed && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={busy}
-              aria-label={
-                item.pinned
-                  ? `ফোকাস থেকে সরান: ${item.title}`
-                  : `আজকের ফোকাসে পিন করুন: ${item.title}`
-              }
-              title={
-                item.pinned
-                  ? "আজকের ফোকাস থেকে সরান"
-                  : "আজকের ফোকাসে পিন করুন"
-              }
-              onClick={() =>
-                update.mutate({
-                  id: item.id,
-                  patch: { pinned: !item.pinned },
-                })
-              }
-              className={cn(
-                "size-10 rounded-lg text-muted-foreground",
-                item.pinned && "bg-accent text-accent-text hover:bg-accent/80"
-              )}
-            >
-              {item.pinned ? (
-                <PinOff aria-hidden="true" />
-              ) : (
-                <Pin aria-hidden="true" />
-              )}
-            </Button>
-          )}
-
           {unavailable ? (
             <Button
               type="button"
               variant="destructive"
+              size="sm"
               disabled={busy}
               onClick={() => remove.mutate(item.id)}
               className="flex-1 rounded-lg sm:flex-none"
@@ -822,6 +752,7 @@ export function PreparationClient() {
               disabled={launchingId !== null || busy}
               onClick={() => void launchDrill(item)}
               variant="outline"
+              size="sm"
               className="flex-1 rounded-lg sm:flex-none"
             >
               {launchingId === item.id ? (
@@ -835,6 +766,7 @@ export function PreparationClient() {
             <Button
               asChild
               variant={hasResume ? "default" : "outline"}
+              size="sm"
               className="flex-1 rounded-lg sm:flex-none"
             >
               <Link href={item.href}>
@@ -849,20 +781,16 @@ export function PreparationClient() {
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   disabled={busy}
                   aria-label={`আরও অপশন: ${item.title}`}
-                  className="size-10 rounded-lg"
+                  className="rounded-lg text-muted-foreground"
                 >
                   <MoreHorizontal aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuGroup>
-                  <DropdownMenuItem onSelect={() => openEditDialog(item)}>
-                    <Pencil aria-hidden="true" />
-                    সম্পাদনা করুন
-                  </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={() =>
                       update.mutate({
@@ -879,6 +807,10 @@ export function PreparationClient() {
                     {item.pinned
                       ? "ফোকাস থেকে সরান"
                       : "আজকের ফোকাসে পিন করুন"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                    <Pencil aria-hidden="true" />
+                    সম্পাদনা করুন
                   </DropdownMenuItem>
                   {item.kind === "PAPER" && live?.paperExamId && (
                     <DropdownMenuItem asChild>
@@ -920,241 +852,143 @@ export function PreparationClient() {
 
   return (
     <div lang="bn" className="flex w-full min-w-0 flex-col gap-5">
-      {/* Page Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <span
-            aria-hidden="true"
-            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text"
-          >
-            <ClipboardList className="size-5" />
-          </span>
-          <div className="min-w-0">
+      {/* Minimal Header + Inline Progress */}
+      <header className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-1">
             <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
               আমার প্রস্তুতি
             </h1>
-            <p className="mt-0.5 text-sm font-semibold text-muted-foreground">
-              পড়া, পরীক্ষা, অনুশীলন ও প্রশ্নব্যাংক—সব প্রস্তুতি এক জায়গায়।
-            </p>
+            {counts && counts.all > 0 ? (
+              <div
+                aria-live="polite"
+                className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold text-muted-foreground tabular-nums"
+              >
+                <span>
+                  <strong className="font-extrabold text-foreground">
+                    {remainingCount}
+                  </strong>{" "}
+                  বাকি
+                </span>
+                <span aria-hidden="true" className="opacity-45">
+                  ·
+                </span>
+                <span>
+                  <strong className="font-extrabold text-success">
+                    {counts.completed}
+                  </strong>{" "}
+                  সম্পন্ন ({completionPct}%)
+                </span>
+                {counts.completed > 0 && (
+                  <>
+                    <span aria-hidden="true" className="opacity-45">
+                      ·
+                    </span>
+                    <button
+                      type="button"
+                      disabled={clearCompleted.isPending}
+                      onClick={() => clearCompleted.mutate()}
+                      className="inline-flex items-center gap-1 font-bold text-muted-foreground transition-colors hover:text-destructive-text disabled:opacity-50"
+                    >
+                      সম্পন্নগুলো সরান
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm font-semibold text-muted-foreground">
+                পড়া, পরীক্ষা, অনুশীলন ও প্রশ্নব্যাংক—সব প্রস্তুতি এক জায়গায়।
+              </p>
+            )}
           </div>
+
+          <Button
+            onClick={() => openAddDialog()}
+            className="min-h-10 rounded-xl px-4 font-extrabold"
+          >
+            <Plus data-icon="inline-start" aria-hidden="true" />
+            যোগ করুন
+          </Button>
         </div>
-        <Button
-          onClick={() => openAddDialog()}
-          size="lg"
-          className="rounded-xl px-5 font-extrabold"
-        >
-          <Plus data-icon="inline-start" aria-hidden="true" />
-          যোগ করুন
-        </Button>
+
+        {counts && counts.all > 0 && (
+          <Progress
+            value={completionPct}
+            label="প্রস্তুতি সম্পন্ন হওয়ার হার"
+            className="h-1"
+            indicatorClassName={
+              completionPct >= 100 ? "bg-success" : "bg-primary"
+            }
+          />
+        )}
       </header>
 
-      {/* Interactive Summary Bento Strip */}
-      {counts && counts.all > 0 && (
-        <section
-          aria-label="প্রস্তুতির অগ্রগতি"
-          className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setStatusState("active")
-              setPinnedOnlyState(false)
-              syncUrl({ status: "active", pinnedOnly: false })
-            }}
-            aria-pressed={status === "active" && !pinnedOnly}
-            className={cn(
-              "flex items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left shadow-2xs transition-[border-color,background-color] duration-150 hover:border-primary/35 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              status === "active" &&
-                !pinnedOnly &&
-                "border-primary/45 bg-accent/25"
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text"
-            >
-              <ClipboardList className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-muted-foreground">বাকি কাজ</p>
-              <p className="font-display text-2xl leading-tight font-extrabold text-foreground tabular-nums">
-                {remainingCount}
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              const nextPinned = !pinnedOnly
-              setPinnedOnlyState(nextPinned)
-              if (nextPinned && status === "completed") {
-                setStatusState("active")
-                syncUrl({ pinnedOnly: true, status: "active" })
-              } else {
-                syncUrl({ pinnedOnly: nextPinned })
-              }
-            }}
-            aria-pressed={pinnedOnly}
-            className={cn(
-              "flex items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left shadow-2xs transition-[border-color,background-color] duration-150 hover:border-primary/35 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              pinnedOnly && "border-primary/45 bg-accent/25"
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-warning-subtle text-warning"
-            >
-              <Pin className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-muted-foreground">
-                আজকের ফোকাস
-              </p>
-              <p className="font-display text-2xl leading-tight font-extrabold text-foreground tabular-nums">
-                {pinnedCount}
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setStatusState("completed")
-              setPinnedOnlyState(false)
-              syncUrl({ status: "completed", pinnedOnly: false })
-            }}
-            aria-pressed={status === "completed"}
-            className={cn(
-              "flex items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left shadow-2xs transition-[border-color,background-color] duration-150 hover:border-primary/35 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              status === "completed" && "border-primary/45 bg-accent/25"
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-success-subtle text-success"
-            >
-              <CheckCircle2 className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-muted-foreground">সম্পন্ন</p>
-              <p className="font-display text-2xl leading-tight font-extrabold text-foreground tabular-nums">
-                {counts.completed}
-              </p>
-            </div>
-          </button>
-
-          <div
-            aria-live="polite"
-            className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3.5 shadow-2xs"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-muted-foreground">
-                অগ্রগতি
-              </span>
-              <span
-                className={cn(
-                  "font-display text-base font-extrabold tabular-nums",
-                  completionPct >= 100 ? "text-success" : "text-accent-text"
-                )}
-              >
-                {completionPct}%
-              </span>
-            </div>
-            <Progress
-              value={completionPct}
-              label="প্রস্তুতি সম্পন্ন হওয়ার হার"
-              className="h-2"
-              indicatorClassName={
-                completionPct >= 100 ? "bg-success" : "bg-primary"
-              }
-            />
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-muted-foreground tabular-nums">
-                {counts.completed}/{counts.all} সম্পন্ন
-              </span>
-              {counts.completed > 0 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  disabled={clearCompleted.isPending}
-                  onClick={() => clearCompleted.mutate()}
-                  className="h-6 px-1.5 text-xs font-bold text-muted-foreground hover:text-destructive-text"
-                >
-                  {clearCompleted.isPending ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : (
-                    <Trash2 data-icon="inline-start" aria-hidden="true" />
-                  )}
-                  সম্পন্নগুলো সরান
-                </Button>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Clean Single-Row Filter & Search Bar */}
+      {/* Borderless, Minimal Control Bar */}
       <FilterToolbar
         aria-label="আমার প্রস্তুতি ফিল্টার"
         chips={chips}
         onResetAll={resetFilters}
         resetLabel="সব মুছুন"
-        className="rounded-xl border border-border bg-card p-3 shadow-2xs"
       >
-        <Tabs
-          value={status}
-          onValueChange={setStatus}
-          className="w-full lg:w-auto"
-        >
-          <TabsList
-            aria-label="প্রস্তুতির অবস্থা"
-            className="grid w-full grid-cols-3 rounded-lg bg-muted/70 p-1 lg:inline-flex lg:w-auto"
-          >
-            <TabsTrigger
-              value="active"
-              className="min-h-9 rounded-md px-3.5 text-sm font-bold"
+        <div className="flex flex-wrap items-center gap-3">
+          <Tabs value={status} onValueChange={setStatus}>
+            <TabsList
+              variant="line"
+              aria-label="প্রস্তুতির অবস্থা"
+              className="border-b-0"
             >
-              <span>বাকি</span>
-              {counts && (
-                <span className="text-xs font-extrabold opacity-75 tabular-nums">
-                  {remainingCount}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger
-              value="completed"
-              className="min-h-9 rounded-md px-3.5 text-sm font-bold"
-            >
-              <span>সম্পন্ন</span>
-              {counts && (
-                <span className="text-xs font-extrabold opacity-75 tabular-nums">
-                  {counts.completed}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger
-              value="all"
-              className="min-h-9 rounded-md px-3.5 text-sm font-bold"
-            >
-              <span>সব</span>
-              {counts && (
-                <span className="text-xs font-extrabold opacity-75 tabular-nums">
-                  {counts.all}
-                </span>
-              )}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+              <TabsTrigger value="active" className="px-3 py-2 text-sm font-bold">
+                <span>বাকি</span>
+                {counts && (
+                  <span className="text-xs opacity-70 tabular-nums">
+                    {remainingCount}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger
+                value="completed"
+                className="px-3 py-2 text-sm font-bold"
+              >
+                <span>সম্পন্ন</span>
+                {counts && (
+                  <span className="text-xs opacity-70 tabular-nums">
+                    {counts.completed}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="all" className="px-3 py-2 text-sm font-bold">
+                <span>সব</span>
+                {counts && (
+                  <span className="text-xs opacity-70 tabular-nums">
+                    {counts.all}
+                  </span>
+                )}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-        <div className="flex flex-1 items-center gap-2 lg:max-w-xl lg:justify-end">
+          {pinnedCount > 0 && (
+            <Button
+              type="button"
+              variant={pinnedOnly ? "outline-primary" : "ghost"}
+              size="xs"
+              aria-pressed={pinnedOnly}
+              onClick={() => setPinnedOnly(!pinnedOnly)}
+              className="h-8 rounded-lg px-2.5 text-xs font-bold tabular-nums"
+            >
+              <Pin data-icon="inline-start" aria-hidden="true" />
+              ফোকাস ({pinnedCount})
+            </Button>
+          )}
+        </div>
+
+        <div className="flex flex-1 items-center gap-2 sm:justify-end xl:max-w-md">
           <FilterSearchInput
             value={search}
             onChange={(value) => setSearch(value)}
-            placeholder="বিষয়, পরীক্ষা, নোট বা প্রশ্নপত্র খুঁজুন…"
+            placeholder="খুঁজুন…"
             ariaLabel="প্রস্তুতির তালিকায় খুঁজুন"
-            className="h-11 rounded-lg"
+            className="h-10 rounded-lg"
           />
 
           <FilterPopover
@@ -1164,7 +998,7 @@ export function PreparationClient() {
             title="প্রস্তুতি ফিল্টার"
             buttonLabel="ফিল্টার"
             clearLabel="সব মুছুন"
-            className="h-11 rounded-lg px-3.5"
+            className="h-10 rounded-lg px-3"
             onClear={() => {
               setKindState("ALL")
               setPinnedOnlyState(false)
@@ -1190,7 +1024,7 @@ export function PreparationClient() {
                     <ToggleGroupItem
                       key={option.value}
                       value={option.value}
-                      className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-elevated px-2.5 text-xs font-bold text-muted-foreground hover:border-primary/35 hover:text-foreground data-[state=on]:border-primary/45 data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
+                      className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-elevated px-2.5 text-xs font-bold text-muted-foreground hover:border-primary/35 hover:text-foreground data-[state=on]:border-primary/45 data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
                         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -1210,15 +1044,10 @@ export function PreparationClient() {
             <Separator />
 
             <FilterField label="অগ্রাধিকার">
-              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated px-3 py-2.5 text-sm font-bold text-foreground">
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated px-3 py-2 text-sm font-bold text-foreground">
                 <span className="inline-flex items-center gap-2">
                   <Pin className="size-4 text-primary" aria-hidden="true" />
                   <span>শুধু আজকের ফোকাস</span>
-                  {pinnedCount > 0 && (
-                    <Badge variant="accent" className="tabular-nums">
-                      {pinnedCount}
-                    </Badge>
-                  )}
                 </span>
                 <Checkbox
                   checked={pinnedOnly}
@@ -1230,15 +1059,18 @@ export function PreparationClient() {
         </div>
       </FilterToolbar>
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       {list.isPending && !list.data ? (
         <div
           role="status"
           aria-label="প্রস্তুতির তালিকা লোড হচ্ছে"
-          className="flex flex-col gap-3"
+          className="flex flex-col divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card"
         >
           {[1, 2, 3].map((id) => (
-            <Skeleton key={id} className="h-24 rounded-xl" />
+            <div key={id} className="p-4 sm:p-5">
+              <Skeleton className="h-5 w-2/3 rounded-md" />
+              <Skeleton className="mt-2 h-4 w-1/3 rounded-md" />
+            </div>
           ))}
         </div>
       ) : list.isError ? (
@@ -1251,11 +1083,11 @@ export function PreparationClient() {
           </AlertDescription>
         </Alert>
       ) : !items.length ? (
-        <Empty className="rounded-xl border border-border bg-card px-6 py-10 shadow-2xs">
-          <EmptyHeader className="max-w-md">
+        <Empty className="rounded-xl border border-border bg-card px-6 py-12">
+          <EmptyHeader className="max-w-sm">
             <EmptyMedia
               variant="icon"
-              className="mb-1 size-12 rounded-xl bg-accent text-accent-text"
+              className="mb-1 size-10 rounded-lg bg-muted text-muted-foreground"
             >
               {activeKindMeta ? (
                 <activeKindMeta.icon aria-hidden="true" />
@@ -1263,74 +1095,40 @@ export function PreparationClient() {
                 <ClipboardList aria-hidden="true" />
               )}
             </EmptyMedia>
-            <EmptyTitle className="font-display text-lg font-extrabold text-foreground sm:text-xl">
+            <EmptyTitle className="font-display text-lg font-extrabold text-foreground">
               {counts?.all
                 ? activeKindMeta
                   ? `“${activeKindMeta.label}” তালিকায় কোনো কাজ নেই`
                   : "এখানে কোনো কাজ নেই"
-                : "নিজের প্রস্তুতি গুছিয়ে নিন"}
+                : "আপনার প্রস্তুতি তালিকা ফাঁকা"}
             </EmptyTitle>
-            <EmptyDescription className="text-sm font-semibold text-muted-foreground">
+            <EmptyDescription className="text-sm font-medium text-muted-foreground">
               {counts?.all
-                ? "নতুন কাজ যোগ করুন অথবা ফিল্টার পরিবর্তন করে বাকি তালিকা দেখুন।"
-                : "যে বিষয় পড়বেন, পরীক্ষা দেবেন, প্রশ্নব্যাংক বা ভুল প্রশ্ন প্র্যাকটিস করবেন—সব এক জায়গায় সাজিয়ে রাখুন।"}
+                ? "নতুন কাজ যোগ করুন অথবা অন্য ফিল্টার দেখুন।"
+                : "পড়া, পরীক্ষা বা অনুশীলন যোগ করে আজকের পরিকল্পনা শুরু করুন।"}
             </EmptyDescription>
           </EmptyHeader>
-          <EmptyContent className="flex flex-col items-center gap-3">
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <EmptyContent>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                type="button"
+                onClick={() => openAddDialog()}
+                className="font-extrabold"
+              >
+                <Plus data-icon="inline-start" aria-hidden="true" />
+                {activeKindMeta ? `${activeKindMeta.label} যোগ করুন` : "যোগ করুন"}
+              </Button>
               {counts?.all && hasFiltersActive ? (
-                <>
-                  <Button
-                    type="button"
-                    onClick={() => openAddDialog()}
-                    className="font-extrabold"
-                  >
-                    <Plus data-icon="inline-start" aria-hidden="true" />
-                    {activeKindMeta
-                      ? `${activeKindMeta.label} যোগ করুন`
-                      : "নতুন যোগ করুন"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={resetFilters}
-                    className="font-bold"
-                  >
-                    <FilterX data-icon="inline-start" aria-hidden="true" />
-                    ফিল্টার রিসেট করুন
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button
-                    type="button"
-                    onClick={() => openAddDialog("STUDY")}
-                    className="font-extrabold"
-                  >
-                    <Plus data-icon="inline-start" aria-hidden="true" />
-                    যোগ করুন
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => openAddDialog("EXAM")}
-                  >
-                    <ClipboardList
-                      data-icon="inline-start"
-                      aria-hidden="true"
-                    />
-                    পরীক্ষা যোগ করুন
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => openAddDialog("PRACTICE")}
-                  >
-                    <Target data-icon="inline-start" aria-hidden="true" />
-                    অনুশীলন যোগ করুন
-                  </Button>
-                </>
-              )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={resetFilters}
+                  className="font-bold text-muted-foreground"
+                >
+                  <FilterX data-icon="inline-start" aria-hidden="true" />
+                  ফিল্টার রিসেট করুন
+                </Button>
+              ) : null}
             </div>
           </EmptyContent>
         </Empty>
@@ -1341,45 +1139,32 @@ export function PreparationClient() {
             list.isFetching && "opacity-60"
           )}
         >
-          <section aria-label="আজকের ফোকাস" className="flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <Pin className="size-4 text-primary" aria-hidden="true" />
-              <h2 className="font-display text-base font-extrabold text-foreground">
-                আজকের ফোকাস
-              </h2>
-              <Badge variant="accent" className="tabular-nums">
-                {pinnedItems.length}
-              </Badge>
-            </div>
-            <ul className="flex flex-col gap-3">
-              {pinnedItems.map((item) => renderItemCard(item, "h3"))}
+          <section aria-label="আজকের ফোকাস" className="flex flex-col gap-2">
+            <h2 className="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+              <Pin className="size-3.5 text-primary" aria-hidden="true" />
+              আজকের ফোকাস ({pinnedItems.length})
+            </h2>
+            <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+              {pinnedItems.map((item) => renderRow(item, "h3"))}
             </ul>
           </section>
 
-          <section aria-label="অন্যান্য প্রস্তুতি" className="flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <h2 className="font-display text-base font-extrabold text-foreground">
-                অন্যান্য প্রস্তুতি
-              </h2>
-              <Badge variant="secondary" className="tabular-nums">
-                {regularItems.length}
-              </Badge>
-            </div>
-            <ul className="flex flex-col gap-3">
-              {regularItems.map((item) => renderItemCard(item, "h3"))}
+          <section aria-label="অন্যান্য প্রস্তুতি" className="flex flex-col gap-2">
+            <h2 className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+              বাকি কাজ ({regularItems.length})
+            </h2>
+            <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+              {regularItems.map((item) => renderRow(item, "h3"))}
             </ul>
           </section>
         </div>
       ) : (
         <section
           aria-label="আমার প্রস্তুতির তালিকা"
-          className={cn(
-            "transition-opacity",
-            list.isFetching && "opacity-60"
-          )}
+          className={cn("transition-opacity", list.isFetching && "opacity-60")}
         >
-          <ul className="flex flex-col gap-3">
-            {items.map((item) => renderItemCard(item, "h2"))}
+          <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+            {items.map((item) => renderRow(item, "h2"))}
           </ul>
         </section>
       )}
@@ -1413,7 +1198,7 @@ export function PreparationClient() {
             className="flex flex-col gap-4"
           >
             <FieldGroup className="gap-4">
-              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-muted/35 px-3.5 py-2.5 text-sm font-bold">
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-muted/35 px-3.5 py-2.5 text-sm font-bold">
                 <span className="inline-flex items-center gap-2">
                   <Pin className="size-4 text-primary" aria-hidden="true" />
                   আজকের ফোকাসে পিন করুন
@@ -1469,7 +1254,7 @@ export function PreparationClient() {
                   type="date"
                   value={editTargetDate}
                   onChange={(e) => setEditTargetDate(e.target.value)}
-                  className="h-11 rounded-lg font-semibold"
+                  className="h-10 rounded-lg font-semibold"
                 />
               </Field>
 
@@ -1487,7 +1272,7 @@ export function PreparationClient() {
                       max={100}
                       value={editCount}
                       onChange={(e) => setEditCount(e.target.value)}
-                      className="h-11 rounded-lg font-extrabold tabular-nums"
+                      className="h-10 rounded-lg font-extrabold tabular-nums"
                     />
                   </Field>
                   {editingItem.kind === "PRACTICE" && (
@@ -1504,7 +1289,7 @@ export function PreparationClient() {
                       >
                         <SelectTrigger
                           id="prep-edit-diff"
-                          className="h-11 w-full rounded-lg font-semibold"
+                          className="h-10 w-full rounded-lg font-semibold"
                         >
                           <SelectValue />
                         </SelectTrigger>
@@ -1532,7 +1317,7 @@ export function PreparationClient() {
                   value={editNote}
                   onChange={(e) => setEditNote(e.target.value)}
                   placeholder="যেমন: অনুচ্ছেদ ১–৪৭ রিভিশন দিতে হবে"
-                  className="h-11 rounded-lg"
+                  className="h-10 rounded-lg"
                 />
               </Field>
             </FieldGroup>

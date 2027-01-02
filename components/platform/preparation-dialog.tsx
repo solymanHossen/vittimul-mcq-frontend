@@ -54,7 +54,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { FilterSearchInput } from "@/components/ui/filter-toolbar"
@@ -270,24 +269,25 @@ export function AddPreparationDialog({
     showPlannerDetails || Boolean(targetDate) || Boolean(note)
 
   const renderPlannerOptions = () => (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/35 p-3">
+    <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             size="xs"
-            variant={pinned ? "default" : "outline"}
+            variant={pinned ? "outline-primary" : "ghost"}
             aria-pressed={pinned}
             disabled={create.isPending}
             onClick={() => setPinned((prev) => !prev)}
+            className={cn(!pinned && "text-muted-foreground")}
           >
             <Pin data-icon="inline-start" aria-hidden="true" />
-            আজকের ফোকাস
+            ফোকাস
           </Button>
           <Button
             type="button"
             size="xs"
-            variant={targetDate === todayIso ? "default" : "outline"}
+            variant={targetDate === todayIso ? "outline-primary" : "ghost"}
             disabled={create.isPending}
             onClick={() =>
               setTargetDate(targetDate === todayIso ? "" : todayIso)
@@ -298,7 +298,7 @@ export function AddPreparationDialog({
           <Button
             type="button"
             size="xs"
-            variant={targetDate === tomorrowIso ? "default" : "outline"}
+            variant={targetDate === tomorrowIso ? "outline-primary" : "ghost"}
             disabled={create.isPending}
             onClick={() =>
               setTargetDate(targetDate === tomorrowIso ? "" : tomorrowIso)
@@ -329,14 +329,14 @@ export function AddPreparationDialog({
       </div>
 
       {plannerExpanded && (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Input
             type="date"
             aria-label="লক্ষ্য তারিখ"
             value={targetDate}
             onChange={(e) => setTargetDate(e.target.value)}
             disabled={create.isPending}
-            className="h-10 rounded-lg bg-surface-elevated text-sm font-semibold"
+            className="h-10 rounded-lg text-sm font-semibold"
           />
           <Input
             maxLength={280}
@@ -345,7 +345,7 @@ export function AddPreparationDialog({
             onChange={(e) => setNote(e.target.value)}
             disabled={create.isPending}
             placeholder="ছোট নোট (ঐচ্ছিক)"
-            className="h-10 rounded-lg bg-surface-elevated text-sm"
+            className="h-10 rounded-lg text-sm"
           />
         </div>
       )}
@@ -395,7 +395,7 @@ export function AddPreparationDialog({
               <ToggleGroupItem
                 key={option.value}
                 value={option.value}
-                className="flex h-11 w-full items-center justify-start gap-2 rounded-lg border border-border bg-surface-elevated px-3 text-sm font-bold text-muted-foreground hover:border-primary/35 hover:text-foreground data-[state=on]:border-primary/45 data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
+                className="flex h-10 w-full items-center justify-start gap-2 rounded-lg border border-border bg-surface-elevated px-3 text-sm font-bold text-muted-foreground hover:border-primary/35 hover:text-foreground data-[state=on]:border-primary/45 data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">{option.label}</span>
@@ -403,8 +403,6 @@ export function AddPreparationDialog({
             )
           })}
         </ToggleGroup>
-
-        <Separator />
 
         {error && (
           <Alert variant="destructive">
