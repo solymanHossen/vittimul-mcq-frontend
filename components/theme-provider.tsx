@@ -3,8 +3,19 @@
 import * as React from "react"
 import { Moon, Sun } from "lucide-react"
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes"
+import { Switch as SwitchPrimitive } from "radix-ui"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+
+const emptySubscribe = () => () => {}
+
+function useHydrated() {
+  return React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  )
+}
 
 function ThemeProvider({
   children,
@@ -147,40 +158,66 @@ function ThemeToggle({
 }
 
 /**
- * Dashboard v3 dual-segment Light / Dark pill switcher, SSR hydration-safe via
- * Tailwind `.dark` classes applied before first paint.
+ * Tactile Light / Dark pill toggle switch built on Radix Switch.
+ * Clicking anywhere on the track flips between light and dark themes, and
+ * SSR visual position stays hydration-safe via Tailwind `.dark` classes.
  */
 function ThemeSegmentedToggle({ className }: { className?: string }) {
-  const { setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useTheme()
+  const hydrated = useHydrated()
+  const isDark = hydrated && resolvedTheme === "dark"
+
+  function handleToggle() {
+    const currentlyDark =
+      resolvedTheme === "dark" ||
+      (!resolvedTheme &&
+        typeof document !== "undefined" &&
+        document.documentElement.classList.contains("dark"))
+    setTheme(currentlyDark ? "light" : "dark")
+  }
 
   return (
-    <div
-      role="group"
-      aria-label="Color theme"
+    <SwitchPrimitive.Root
+      data-slot="theme-switch"
+      checked={isDark}
+      onCheckedChange={handleToggle}
+      aria-label={
+        hydrated
+          ? isDark
+            ? "Switch to light mode"
+            : "Switch to dark mode"
+          : "Toggle color theme"
+      }
+      title={
+        hydrated
+          ? isDark
+            ? "Switch to light mode (Alt+Shift+D)"
+            : "Switch to dark mode (Alt+Shift+D)"
+          : "Toggle color theme"
+      }
       className={cn(
-        "inline-flex h-10 shrink-0 items-center gap-0.5 rounded-full bg-muted/85 p-1",
+        "group/theme-switch relative inline-flex h-10 w-[72px] shrink-0 cursor-pointer items-center rounded-full bg-muted/85 p-1 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
         className
       )}
     >
-      <button
-        type="button"
-        onClick={() => setTheme("light")}
-        aria-label="Switch to light mode"
-        title="Light mode"
-        className="inline-flex size-8 items-center justify-center rounded-full bg-surface-elevated text-primary shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none dark:bg-transparent dark:text-muted-foreground dark:shadow-none dark:hover:text-foreground"
+      <SwitchPrimitive.Thumb
+        data-slot="theme-switch-thumb"
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1 left-1 size-8 translate-x-0 rounded-full bg-surface-elevated shadow-xs ring-1 ring-border/40 transition-transform duration-200 ease-out motion-reduce:transition-none dark:translate-x-8"
+      />
+      <span
+        aria-hidden="true"
+        className="relative inline-flex size-8 items-center justify-center text-primary transition-colors dark:text-muted-foreground/80 dark:group-hover/theme-switch:text-foreground"
       >
-        <Sun className="size-4" strokeWidth={1.9} aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        onClick={() => setTheme("dark")}
-        aria-label="Switch to dark mode"
-        title="Dark mode"
-        className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none dark:bg-surface-elevated dark:text-primary dark:shadow-xs"
+        <Sun className="size-4" strokeWidth={1.9} />
+      </span>
+      <span
+        aria-hidden="true"
+        className="relative inline-flex size-8 items-center justify-center text-muted-foreground/80 transition-colors group-hover/theme-switch:text-foreground dark:text-primary dark:group-hover/theme-switch:text-primary"
       >
-        <Moon className="size-4" strokeWidth={1.9} aria-hidden="true" />
-      </button>
-    </div>
+        <Moon className="size-4" strokeWidth={1.9} />
+      </span>
+    </SwitchPrimitive.Root>
   )
 }
 
