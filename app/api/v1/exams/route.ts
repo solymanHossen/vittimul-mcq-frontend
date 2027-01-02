@@ -18,6 +18,7 @@ async function handleGetExams(request: NextRequest) {
   const track = sp.get("track")
   const type = sp.get("type")
   const tab = sp.get("tab")
+  const attemptStatus = sp.get("attemptStatus")
   const q = sp.get("q")
   const { page, pageSize } = parsePaginationParams(sp, 8, 60)
 
@@ -25,6 +26,7 @@ async function handleGetExams(request: NextRequest) {
     track,
     type,
     tab,
+    attemptStatus,
     q,
     page,
     pageSize,

@@ -14,7 +14,10 @@ import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import { formatCentiMarks } from "@/lib/engine/scoring"
-import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
+import {
+  formatResultCountdown,
+  isLiveExamResultSealed,
+} from "@/lib/live-exam-policy"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import type { Exam } from "@/types/domain"
@@ -27,9 +30,11 @@ import {
   FilterField,
   FilterPopover,
   FilterSearchInput,
+  FilterSegmentGroup,
   FilterToolbar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
+import { Progress } from "@/components/ui/progress"
 import {
   Select,
   SelectContent,
@@ -39,7 +44,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import {
   ArrowRight,
+  Award,
   BellRing,
   BookOpen,
   Calendar,
@@ -50,7 +62,10 @@ import {
   Lock,
   PlayCircle,
   Radio,
+  RotateCcw,
   Target,
+  Timer,
+  Trophy,
 } from "lucide-react"
 
 interface ExamsCatalogClientProps {
@@ -87,10 +102,14 @@ export function ExamsCatalogClient({
   } = useWorkspaceCategory()
   const tab: ExamTab = section
   const [search, setSearch] = useState("")
+  const [attemptStatus, setAttemptStatus] = useState<
+    "ALL" | "UNATTEMPTED" | "ATTEMPTED"
+  >("ALL")
   const [filtersOpen, setFiltersOpen] = useState(false)
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const effectiveAttemptStatus = tab === "UPCOMING" ? "ALL" : attemptStatus
   const [page, setPage] = useResettablePage(
-    `${selectedCode}::${tab}::${debouncedSearch}`
+    `${selectedCode}::${tab}::${effectiveAttemptStatus}::${debouncedSearch}`
   )
   const remindedIds = useWorkspaceStore((s) => s.remindedExamIds)
   const toggleExamReminder = useWorkspaceStore((s) => s.toggleExamReminder)
@@ -109,6 +128,7 @@ export function ExamsCatalogClient({
     queryKey: queryKeys.exams.list({
       category: selectedCode,
       status: isCatalogTab ? tab : "LIVE",
+      attemptStatus: effectiveAttemptStatus,
       q: debouncedSearch,
       page,
       pageSize: 9,
@@ -119,12 +139,21 @@ export function ExamsCatalogClient({
       if (selectedCode && selectedCode !== "ALL")
         params.set("track", selectedCode)
       params.set("tab", isCatalogTab ? tab : "LIVE")
+      if (effectiveAttemptStatus !== "ALL") {
+        params.set("attemptStatus", effectiveAttemptStatus)
+      }
       if (debouncedSearch) params.set("q", debouncedSearch)
       params.set("page", String(page))
       params.set("pageSize", "9")
       const res = await api.get<{
         exams: Exam[]
-        counts?: { live: number; upcoming: number; all: number }
+        counts?: {
+          live: number
+          upcoming: number
+          all: number
+          attempted?: number
+          unattempted?: number
+        }
         pagination?: PaginationMeta
       }>(`/exams?${params.toString()}`, { signal })
       return res.data
@@ -135,6 +164,7 @@ export function ExamsCatalogClient({
   const exams = Array.isArray(examsQuery.data?.exams)
     ? examsQuery.data.exams
     : initialExams
+  const counts = examsQuery.data?.counts
   const pagination = examsQuery.data?.pagination ?? null
   const loading = examsQuery.isFetching
 
@@ -145,6 +175,14 @@ export function ExamsCatalogClient({
   const activeFacetCount = activeCategory ? 1 : 0
 
   const activeChips: ActiveFilterChip[] = []
+  if (effectiveAttemptStatus !== "ALL") {
+    activeChips.push({
+      key: "attemptStatus",
+      label:
+        effectiveAttemptStatus === "ATTEMPTED" ? "Attempted" : "Not Taken",
+      onClear: () => setAttemptStatus("ALL"),
+    })
+  }
   if (activeCategory) {
     activeChips.push({
       key: "category",
@@ -162,10 +200,19 @@ export function ExamsCatalogClient({
 
   const resetAllFilters = () => {
     setSearch("")
+    setAttemptStatus("ALL")
     setSelectedCode("ALL")
   }
 
+  const showAttemptFilter = tab === "LIVE" || tab === "ALL"
+  const attemptTotalCount =
+    typeof counts?.attempted === "number" &&
+    typeof counts?.unattempted === "number"
+      ? counts.attempted + counts.unattempted
+      : undefined
+
   return (
+    <TooltipProvider>
     <div className="flex w-full min-w-0 flex-col gap-5">
 
       <FilterToolbar
@@ -173,6 +220,34 @@ export function ExamsCatalogClient({
         chips={isCatalogTab ? activeChips : []}
         onResetAll={resetAllFilters}
       >
+        {showAttemptFilter && (
+          <FilterSegmentGroup
+            value={effectiveAttemptStatus}
+            onValueChange={(next) => {
+              if (
+                next === "ALL" ||
+                next === "UNATTEMPTED" ||
+                next === "ATTEMPTED"
+              ) {
+                setAttemptStatus(next)
+              }
+            }}
+            ariaLabel="Filter exams by attempt status"
+            options={[
+              { value: "ALL", label: "All", count: attemptTotalCount },
+              {
+                value: "UNATTEMPTED",
+                label: "Not Taken",
+                count: counts?.unattempted,
+              },
+              {
+                value: "ATTEMPTED",
+                label: "Attempted",
+                count: counts?.attempted,
+              },
+            ]}
+          />
+        )}
         {isCatalogTab && (
           <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
             <FilterSearchInput
@@ -315,16 +390,50 @@ export function ExamsCatalogClient({
                   exam.subjectId || exam.videoLesson
                 )
                 const materialVideoCount = exam.studyMaterialVideoCount ?? 0
+                const ua = exam.userAttempt ?? null
+                const hasInProgress = Boolean(
+                  ua?.inProgressAttemptId &&
+                    (ua.inProgressExpiresAtMs === null ||
+                      ua.inProgressExpiresAtMs > nowMs)
+                )
+                const hasSubmitted = (ua?.attemptCount ?? 0) > 0
+                const isSealedSubmitted =
+                  hasSubmitted && Boolean(ua?.resultSealed || isResultSealed)
+                const isScoredSubmitted =
+                  hasSubmitted &&
+                  !isSealedSubmitted &&
+                  typeof ua?.bestScoreCenti === "number"
+                const maxMarksCenti =
+                  questionTotal * exam.marksPerCorrectCenti
+                const scorePct =
+                  isScoredSubmitted && maxMarksCenti > 0
+                    ? Math.max(
+                        0,
+                        Math.min(
+                          100,
+                          Math.round(
+                            (ua!.bestScoreCenti! / maxMarksCenti) * 100
+                          )
+                        )
+                      )
+                    : 0
+                const resultHref = ua?.latestAttemptId
+                  ? `/exams/${exam.id}?attemptId=${ua.latestAttemptId}`
+                  : `/exams/${exam.id}?view=result`
 
                 return (
                   <article
                     key={exam.id}
-                    className="@container/exam-card flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-4 transition-[border-color] duration-150 hover:border-primary/35 motion-reduce:transition-none"
+                    className={cn(
+                      "@container/exam-card flex min-w-0 flex-col gap-3.5 rounded-2xl border border-border bg-card p-4 transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-xs motion-reduce:transition-none",
+                      hasInProgress && "border-primary/45",
+                      hasSubmitted && !hasInProgress && "border-success/30"
+                    )}
                   >
                     <div className="flex flex-col gap-2.5">
                       {/* Top Row: Category + Status pinned cleanly */}
-                      <div className="flex w-full items-center justify-between gap-3">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                           <CategoryBadge
                             brandColor={
                               examCat?.brandColor ?? exam.categoryColor
@@ -337,7 +446,31 @@ export function ExamsCatalogClient({
                             />
                             <span className="truncate">{categoryLabel}</span>
                           </CategoryBadge>
-                          {exam.videoLesson &&
+                          {hasInProgress ? (
+                            <Badge
+                              variant="accent"
+                              dot
+                              className="rounded-md px-2 py-0.5 text-[12.5px] font-bold"
+                            >
+                              In Progress
+                            </Badge>
+                          ) : hasSubmitted ? (
+                            <Badge
+                              variant="success"
+                              className="gap-1 rounded-md px-2 py-0.5 text-[12.5px] font-bold"
+                            >
+                              <CheckCircle2
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                              {isSealedSubmitted
+                                ? "Submitted"
+                                : ua!.attemptCount > 1
+                                  ? `Taken ${ua!.attemptCount}×`
+                                  : "Taken"}
+                            </Badge>
+                          ) : (
+                            exam.videoLesson &&
                             (isVideoWatched ? (
                               <Badge
                                 variant="success"
@@ -368,7 +501,8 @@ export function ExamsCatalogClient({
                                     ? "Watch First"
                                     : "Video Lesson"}
                               </Badge>
-                            ))}
+                            ))
+                          )}
                         </div>
 
                         <div className="flex shrink-0 items-center gap-1">
@@ -421,20 +555,143 @@ export function ExamsCatalogClient({
                             <span>{formatExamSchedule(exam.startsAtMs)}</span>
                           </p>
                         )}
-                        {isLive && isResultSealed && exam.endsAtMs && (
-                          <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground tabular-nums">
-                            <Lock
-                              className="size-4 shrink-0 text-muted-foreground"
+                        {isLive &&
+                          isResultSealed &&
+                          !isSealedSubmitted &&
+                          exam.endsAtMs && (
+                            <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground tabular-nums">
+                              <Lock
+                                className="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                Result &amp; answers publish{" "}
+                                {formatExamSchedule(exam.endsAtMs)}
+                              </span>
+                            </p>
+                          )}
+                      </div>
+                    </div>
+
+                    {/* User's Attempt Record Panel (In Progress / Sealed Submission / Scored Result) */}
+                    {hasInProgress ? (
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-accent/65 px-3 py-2.5 text-xs font-extrabold text-accent-text tabular-nums">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="size-2 shrink-0 rounded-full bg-primary"
+                          />
+                          Exam in progress
+                        </span>
+                        {ua?.inProgressExpiresAtMs &&
+                          ua.inProgressExpiresAtMs > nowMs && (
+                            <span className="inline-flex items-center gap-1 text-foreground">
+                              <Timer
+                                className="size-3.5 shrink-0 text-primary"
+                                aria-hidden="true"
+                              />
+                              {formatResultCountdown(
+                                ua.inProgressExpiresAtMs - nowMs
+                              )}{" "}
+                              left
+                            </span>
+                          )}
+                      </div>
+                    ) : isSealedSubmitted ? (
+                      <div className="flex flex-col gap-1 rounded-xl border border-success/30 bg-success-subtle/50 px-3 py-2.5 text-xs tabular-nums">
+                        <div className="flex items-center justify-between gap-2 font-extrabold text-success">
+                          <span className="inline-flex items-center gap-1.5">
+                            <CheckCircle2
+                              className="size-3.5 shrink-0"
                               aria-hidden="true"
                             />
-                            <span>
-                              Result &amp; answers publish{" "}
-                              {formatExamSchedule(exam.endsAtMs)}
-                            </span>
+                            Attempt submitted
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-foreground/80">
+                            <Lock
+                              className="size-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                            Result pending
+                          </span>
+                        </div>
+                        {exam.endsAtMs && (
+                          <p className="text-[11.5px] font-bold text-foreground/75">
+                            Publishes {formatExamSchedule(exam.endsAtMs)}
                           </p>
                         )}
                       </div>
-                    </div>
+                    ) : isScoredSubmitted ? (
+                      <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/45 px-3 py-2.5 tabular-nums">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+                          <span className="inline-flex items-center gap-1.5 text-foreground">
+                            <Trophy
+                              className={cn(
+                                "size-3.5 shrink-0",
+                                ua!.passedCutoff === true || scorePct >= 70
+                                  ? "text-success"
+                                  : "text-primary"
+                              )}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {ua!.attemptCount > 1 ? "Best" : "Score"}{" "}
+                              {formatCentiMarks(ua!.bestScoreCenti!)}
+                              {maxMarksCenti > 0 && (
+                                <span className="font-bold text-muted-foreground">
+                                  /{formatCentiMarks(maxMarksCenti)}
+                                </span>
+                              )}
+                            </span>
+                          </span>
+
+                          <span className="inline-flex items-center gap-1.5">
+                            {typeof ua!.bestAccuracyPct === "number" && (
+                              <span
+                                className={cn(
+                                  ua!.bestAccuracyPct >= 70
+                                    ? "text-success"
+                                    : "text-accent-text"
+                                )}
+                              >
+                                {ua!.bestAccuracyPct}% accuracy
+                              </span>
+                            )}
+                            {ua!.passedCutoff !== null && (
+                              <Badge
+                                variant={
+                                  ua!.passedCutoff ? "success" : "warning"
+                                }
+                                className="h-4.5 rounded-full border-transparent px-1.5 py-0 text-[10px] font-extrabold"
+                              >
+                                {ua!.passedCutoff ? "Passed" : "Below cutoff"}
+                              </Badge>
+                            )}
+                          </span>
+                        </div>
+
+                        {maxMarksCenti > 0 && (
+                          <Progress
+                            value={scorePct}
+                            label={`Exam score ${scorePct}%`}
+                            className="h-1.5 bg-border/70"
+                            indicatorClassName={
+                              ua!.passedCutoff === true || scorePct >= 70
+                                ? "bg-success"
+                                : "bg-primary"
+                            }
+                          />
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-foreground/75">
+                          <span>
+                            {ua!.totalCorrect ?? 0}✓ · {ua!.totalWrong ?? 0}✗ ·{" "}
+                            {ua!.totalSkipped ?? 0} skipped
+                          </span>
+                          <span>Taken {ua!.attemptCount}×</span>
+                        </div>
+                      </div>
+                    ) : null}
 
                     {/* Clean Borderless Metadata Row + Primary CTA */}
                     <div className="mt-auto flex flex-col gap-3">
@@ -492,28 +749,75 @@ export function ExamsCatalogClient({
                         </div>
                       </dl>
 
-                      <div className="grid grid-cols-1 gap-2 @min-[19.5rem]/exam-card:grid-cols-[auto_minmax(0,1fr)] [&>*]:min-h-11 [&>*]:w-full [&>*]:min-w-0 [&>*]:rounded-[10px] [&>*]:text-sm [&>*]:font-bold [&>:only-child]:col-span-full">
-                        {hasStudyMaterial && (
-                          <Button
-                            asChild
-                            variant="outline"
-                            size="sm"
-                            className="h-11 rounded-xl px-3 text-sm font-bold"
-                          >
-                            <Link href={`/study-materials?examId=${exam.id}`}>
-                              <BookOpen
-                                data-icon="inline-start"
-                                aria-hidden="true"
-                              />
-                              Study Material
-                              {materialVideoCount > 0 && (
-                                <span className="ml-0.5 text-sm font-extrabold text-accent-text tabular-nums">
-                                  ({materialVideoCount})
-                                </span>
-                              )}
-                            </Link>
-                          </Button>
+                      <div
+                        className={cn(
+                          "grid grid-cols-1 gap-2 [&>*]:min-h-11 [&>*]:w-full [&>*]:min-w-0 [&>*]:rounded-[10px] [&>*]:text-sm [&>*]:font-bold [&>:only-child]:col-span-full",
+                          isScoredSubmitted && !hasInProgress && hasStudyMaterial
+                            ? "@min-[19.5rem]/exam-card:grid-cols-[auto_minmax(0,1fr)_auto]"
+                            : "@min-[19.5rem]/exam-card:grid-cols-[auto_minmax(0,1fr)]"
                         )}
+                      >
+                        {hasStudyMaterial &&
+                          (isScoredSubmitted && !hasInProgress ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  asChild
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-11 rounded-xl px-3 text-sm font-bold @min-[19.5rem]/exam-card:w-auto"
+                                >
+                                  <Link
+                                    href={`/study-materials?examId=${exam.id}`}
+                                    aria-label={
+                                      materialVideoCount > 0
+                                        ? `Study Material (${materialVideoCount})`
+                                        : "Study Material"
+                                    }
+                                  >
+                                    <BookOpen
+                                      data-icon="inline-start"
+                                      aria-hidden="true"
+                                    />
+                                    <span className="@min-[19.5rem]/exam-card:sr-only">
+                                      Study Material
+                                    </span>
+                                    {materialVideoCount > 0 && (
+                                      <span className="text-sm font-extrabold text-accent-text tabular-nums">
+                                        {materialVideoCount}
+                                      </span>
+                                    )}
+                                  </Link>
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                Study Material
+                                {materialVideoCount > 0
+                                  ? ` (${materialVideoCount})`
+                                  : ""}
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <Button
+                              asChild
+                              variant="outline"
+                              size="sm"
+                              className="h-11 rounded-xl px-3 text-sm font-bold"
+                            >
+                              <Link href={`/study-materials?examId=${exam.id}`}>
+                                <BookOpen
+                                  data-icon="inline-start"
+                                  aria-hidden="true"
+                                />
+                                Study Material
+                                {materialVideoCount > 0 && (
+                                  <span className="ml-0.5 text-sm font-extrabold text-accent-text tabular-nums">
+                                    ({materialVideoCount})
+                                  </span>
+                                )}
+                              </Link>
+                            </Button>
+                          ))}
                         {isUpcoming ? (
                           <Button
                             type="button"
@@ -540,6 +844,94 @@ export function ExamsCatalogClient({
                             )}
                             {reminded ? "Reminder Set" : "Remind Me"}
                           </Button>
+                        ) : hasInProgress ? (
+                          <Button
+                            asChild
+                            size="sm"
+                            className="h-11 flex-1 rounded-xl text-sm font-bold"
+                          >
+                            <Link href={`/exams/${exam.id}`}>
+                              Resume Exam
+                              <ArrowRight
+                                data-icon="inline-end"
+                                aria-hidden="true"
+                              />
+                            </Link>
+                          </Button>
+                        ) : isSealedSubmitted ? (
+                          <Button
+                            asChild
+                            variant="outline-primary"
+                            size="sm"
+                            className="h-11 flex-1 rounded-xl text-sm font-bold"
+                          >
+                            <Link href={resultHref}>
+                              <Award
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                              />
+                              View Status
+                              <ArrowRight
+                                data-icon="inline-end"
+                                aria-hidden="true"
+                              />
+                            </Link>
+                          </Button>
+                        ) : isScoredSubmitted ? (
+                          <>
+                            {!hasStudyMaterial && (
+                              <Button
+                                asChild
+                                variant="outline"
+                                size="sm"
+                                className="h-11 rounded-xl px-3.5 text-sm font-bold"
+                              >
+                                <Link href={`/exams/${exam.id}`}>
+                                  <RotateCcw
+                                    data-icon="inline-start"
+                                    aria-hidden="true"
+                                  />
+                                  Retake
+                                </Link>
+                              </Button>
+                            )}
+                            <Button
+                              asChild
+                              size="sm"
+                              className="h-11 flex-1 rounded-xl text-sm font-bold"
+                            >
+                              <Link href={resultHref}>
+                                <Award
+                                  data-icon="inline-start"
+                                  aria-hidden="true"
+                                />
+                                View Result
+                              </Link>
+                            </Button>
+                            {hasStudyMaterial && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    asChild
+                                    variant="outline"
+                                    size="icon"
+                                    className="h-11 w-full rounded-xl @min-[19.5rem]/exam-card:size-11"
+                                  >
+                                    <Link
+                                      href={`/exams/${exam.id}`}
+                                      aria-label={`Retake Exam: ${exam.title}`}
+                                    >
+                                      <RotateCcw aria-hidden="true" />
+                                      <span className="ml-1.5 @min-[19.5rem]/exam-card:sr-only">
+                                        Retake Exam
+                                      </span>
+                                    </Link>
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Retake Exam</TooltipContent>
+                              </Tooltip>
+                            )}
+                          </>
                         ) : (
                           <Button
                             asChild
@@ -574,5 +966,6 @@ export function ExamsCatalogClient({
           />
         </>
     </div>
+    </TooltipProvider>
   )
 }

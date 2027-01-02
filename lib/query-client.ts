@@ -43,6 +43,7 @@ export const queryKeys = {
     list: (params: {
       category?: string
       status?: string
+      attemptStatus?: string
       q?: string
       page?: number
       pageSize?: number

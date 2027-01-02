@@ -46,6 +46,7 @@ import type {
   Exam,
   ExamAttempt,
   ExamType,
+  ExamUserAttemptSummary,
   ExamVisibility,
   LeaderboardEntry,
   LiveAttemptQuestion,
@@ -77,6 +78,133 @@ export function isMemoryTestMode(): boolean {
     (process.env.NODE_ENV === "test" || Boolean(process.env.VITEST)) &&
     process.env.USE_PRISMA_IN_TESTS !== "true"
   )
+}
+
+interface ExamAttemptSummaryTarget {
+  id: string
+  type: Exam["type"]
+  status: Exam["status"] | string
+  endsAtMs: number | null
+  cutoffMarkCenti?: number | null
+}
+
+function summarizeUserAttemptsForExams(
+  exams: ExamAttemptSummaryTarget[],
+  rawAttempts: Array<{
+    id: string
+    examId: string
+    status: string
+    expiresAtMs: number
+    submittedAtMs: number | null
+    startedAtMs: number
+    finalScoreCenti: number
+    totalCorrect: number
+    totalWrong: number
+    totalSkipped: number
+  }>,
+  nowMs: number
+): Map<string, ExamUserAttemptSummary> {
+  const byExam = new Map<string, typeof rawAttempts>()
+  for (const a of rawAttempts) {
+    const arr = byExam.get(a.examId) ?? []
+    arr.push(a)
+    byExam.set(a.examId, arr)
+  }
+
+  const out = new Map<string, ExamUserAttemptSummary>()
+  for (const exam of exams) {
+    const rows = byExam.get(exam.id)
+    if (!rows || rows.length === 0) continue
+
+    const sealed = isLiveExamResultSealed(
+      { type: exam.type, status: exam.status, endsAtMs: exam.endsAtMs },
+      nowMs
+    )
+
+    let inProgressAttemptId: string | null = null
+    let inProgressExpiresAtMs: number | null = null
+    const completed: typeof rawAttempts = []
+
+    for (const a of rows) {
+      if (a.status === "IN_PROGRESS") {
+        if (
+          a.expiresAtMs > nowMs &&
+          (inProgressExpiresAtMs === null ||
+            a.expiresAtMs > inProgressExpiresAtMs)
+        ) {
+          inProgressAttemptId = a.id
+          inProgressExpiresAtMs = a.expiresAtMs
+        }
+      } else {
+        completed.push(a)
+      }
+    }
+
+    if (!inProgressAttemptId && completed.length === 0) continue
+
+    completed.sort(
+      (a, b) =>
+        (b.submittedAtMs ?? b.startedAtMs) - (a.submittedAtMs ?? a.startedAtMs)
+    )
+
+    const latest = completed[0] ?? null
+    const attemptCount = completed.length
+    const latestAttemptId = latest?.id ?? null
+    const latestSubmittedAtMs = latest
+      ? (latest.submittedAtMs ?? latest.startedAtMs)
+      : null
+
+    if (sealed || !latest) {
+      out.set(exam.id, {
+        attemptCount,
+        inProgressAttemptId,
+        inProgressExpiresAtMs,
+        latestAttemptId,
+        latestSubmittedAtMs,
+        bestScoreCenti: null,
+        latestScoreCenti: null,
+        bestAccuracyPct: null,
+        totalCorrect: null,
+        totalWrong: null,
+        totalSkipped: null,
+        passedCutoff: null,
+        resultSealed: sealed && attemptCount > 0,
+      })
+      continue
+    }
+
+    let best = completed[0]!
+    for (const a of completed) {
+      if (a.finalScoreCenti > best.finalScoreCenti) best = a
+    }
+
+    const totalQ = Math.max(
+      1,
+      best.totalCorrect + best.totalWrong + best.totalSkipped
+    )
+    const bestAccuracyPct = Math.round((best.totalCorrect / totalQ) * 100)
+    const passedCutoff =
+      typeof exam.cutoffMarkCenti === "number"
+        ? best.finalScoreCenti >= exam.cutoffMarkCenti
+        : null
+
+    out.set(exam.id, {
+      attemptCount,
+      inProgressAttemptId,
+      inProgressExpiresAtMs,
+      latestAttemptId,
+      latestSubmittedAtMs,
+      bestScoreCenti: best.finalScoreCenti,
+      latestScoreCenti: latest.finalScoreCenti,
+      bestAccuracyPct,
+      totalCorrect: best.totalCorrect,
+      totalWrong: best.totalWrong,
+      totalSkipped: best.totalSkipped,
+      passedCutoff,
+      resultSealed: false,
+    })
+  }
+  return out
 }
 
 function makeHandle(name: string | null | undefined): string {
@@ -1407,6 +1535,7 @@ export const hubDb = {
           )
         }
         const sliced = exams.slice(0, takeLimit)
+        const nowMs = Date.now()
         const videoIds = sliced
           .map((e) => e.videoLessonId)
           .filter((id): id is string => Boolean(id))
@@ -1414,6 +1543,38 @@ export const hubDb = {
           userId && videoIds.length > 0
             ? await getVideoProgressMapForUser(userId, videoIds)
             : {}
+        const slicedIdSet = new Set(sliced.map((e) => e.id))
+        const userAttemptMap = userId
+          ? summarizeUserAttemptsForExams(
+              sliced.map((e) => ({
+                id: e.id,
+                type: e.type,
+                status: e.status,
+                endsAtMs: e.endsAtMs ?? null,
+                cutoffMarkCenti: e.cutoffMarkCenti ?? null,
+              })),
+              state.attempts
+                .filter(
+                  (a) =>
+                    a.userId === userId &&
+                    !a.challengeId &&
+                    slicedIdSet.has(a.examId)
+                )
+                .map((a) => ({
+                  id: a.id,
+                  examId: a.examId,
+                  status: a.status,
+                  expiresAtMs: a.expiresAtMs,
+                  submittedAtMs: a.submittedAtMs ?? null,
+                  startedAtMs: a.startedAtMs,
+                  finalScoreCenti: a.finalScoreCenti,
+                  totalCorrect: a.totalCorrect,
+                  totalWrong: a.totalWrong,
+                  totalSkipped: a.totalSkipped,
+                })),
+              nowMs
+            )
+          : new Map<string, ExamUserAttemptSummary>()
         return sliced.map((e) => {
           const vidSet = new Set<string>()
           if (e.videoLessonId) vidSet.add(e.videoLessonId)
@@ -1435,6 +1596,7 @@ export const hubDb = {
               ? (progressMap[e.videoLessonId]?.watchPercent ?? 0)
               : null,
             studyMaterialVideoCount: vidSet.size,
+            userAttempt: userAttemptMap.get(e.id) ?? null,
           }
         })
       }
@@ -1540,7 +1702,8 @@ export const hubDb = {
           )
         )
 
-        const [subjectVideos, videoProgressMap] = await Promise.all([
+        const examIds = rows.map((e) => e.id)
+        const [subjectVideos, videoProgressMap, attemptRows] = await Promise.all([
           subjectIds.length > 0
             ? prisma.videoLesson.findMany({
                 where: {
@@ -1552,7 +1715,53 @@ export const hubDb = {
           userId && directVideoIds.length > 0
             ? getVideoProgressMapForUser(userId, directVideoIds)
             : Promise.resolve({} as Record<string, UserVideoProgressSummary>),
+          userId && examIds.length > 0
+            ? prisma.examAttempt.findMany({
+                where: {
+                  userId,
+                  examId: { in: examIds },
+                  challengeId: null,
+                },
+                select: {
+                  id: true,
+                  examId: true,
+                  status: true,
+                  expiresAt: true,
+                  submittedAt: true,
+                  startedAt: true,
+                  finalScoreCenti: true,
+                  totalCorrect: true,
+                  totalWrong: true,
+                  totalSkipped: true,
+                },
+              })
+            : Promise.resolve([]),
         ])
+
+        const userAttemptMap = userId
+          ? summarizeUserAttemptsForExams(
+              rows.map((e) => ({
+                id: e.id,
+                type: e.type,
+                status: e.status,
+                endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+                cutoffMarkCenti: e.cutoffMarkCenti ?? null,
+              })),
+              attemptRows.map((a) => ({
+                id: a.id,
+                examId: a.examId,
+                status: a.status,
+                expiresAtMs: a.expiresAt.getTime(),
+                submittedAtMs: a.submittedAt ? a.submittedAt.getTime() : null,
+                startedAtMs: a.startedAt.getTime(),
+                finalScoreCenti: a.finalScoreCenti,
+                totalCorrect: a.totalCorrect,
+                totalWrong: a.totalWrong,
+                totalSkipped: a.totalSkipped,
+              })),
+              Date.now()
+            )
+          : new Map<string, ExamUserAttemptSummary>()
 
         const videoIdsBySubject = new Map<string, string[]>()
         for (const sv of subjectVideos) {
@@ -1590,6 +1799,7 @@ export const hubDb = {
             durationMin: e.durationMin,
             marksPerCorrectCenti: e.marksPerCorrectCenti,
             negativeMarkCenti: e.negativeMarkCenti,
+            cutoffMarkCenti: e.cutoffMarkCenti ?? null,
             shuffleQuestions: e.shuffleQuestions,
             shuffleOptions: e.shuffleOptions,
             startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
@@ -1612,6 +1822,7 @@ export const hubDb = {
             requireVideoBeforeExam: e.requireVideoBeforeExam,
             minVideoWatchPercent: e.minVideoWatchPercent,
             questionCount: e.questionCount || e._count.draftQuestions,
+            userAttempt: userAttemptMap.get(e.id) ?? null,
             questionIds: [],
           }
         })
@@ -1634,6 +1845,7 @@ export const hubDb = {
         track?: string | null
         type?: string | null
         tab?: string | null
+        attemptStatus?: string | null
         q?: string | null
         page?: number
         pageSize?: number
@@ -1643,13 +1855,26 @@ export const hubDb = {
       total: number
       page: number
       pageSize: number
-      counts: { live: number; upcoming: number; all: number }
+      counts: {
+        live: number
+        upcoming: number
+        all: number
+        attempted: number
+        unattempted: number
+      }
     }> {
       const normalizedTrack = filters?.track?.trim().toUpperCase()
       const trackFilter =
         normalizedTrack && normalizedTrack !== "ALL" ? normalizedTrack : null
       const normalizedType = filters?.type?.trim().toUpperCase() ?? null
       const normalizedTab = (filters?.tab ?? "ALL").trim().toUpperCase()
+      const rawAttemptStatus = (filters?.attemptStatus ?? "ALL")
+        .trim()
+        .toUpperCase()
+      const normalizedAttemptStatus: "ALL" | "ATTEMPTED" | "UNATTEMPTED" =
+        rawAttemptStatus === "ATTEMPTED" || rawAttemptStatus === "UNATTEMPTED"
+          ? rawAttemptStatus
+          : "ALL"
       const searchTerm = filters?.q?.trim().slice(0, 80) || null
       const page = Math.max(1, Math.trunc(filters?.page ?? 1))
       const pageSize = Math.min(Math.max(Math.trunc(filters?.pageSize ?? 8), 1), 60)
@@ -1672,12 +1897,20 @@ export const hubDb = {
             e.type === "LIVE_MODEL_TEST" &&
             !(typeof e.startsAtMs === "number" && e.startsAtMs > nowMs)
         )
-        const scoped =
+        const tabScoped =
           normalizedTab === "LIVE"
             ? live
             : normalizedTab === "UPCOMING"
               ? upcoming
               : all
+        const attemptedList = tabScoped.filter((e) => Boolean(e.userAttempt))
+        const unattemptedList = tabScoped.filter((e) => !e.userAttempt)
+        const scoped =
+          normalizedAttemptStatus === "ATTEMPTED"
+            ? attemptedList
+            : normalizedAttemptStatus === "UNATTEMPTED"
+              ? unattemptedList
+              : tabScoped
         return {
           exams: scoped.slice(skip, skip + pageSize),
           total: scoped.length,
@@ -1687,6 +1920,8 @@ export const hubDb = {
             live: live.length,
             upcoming: upcoming.length,
             all: all.length,
+            attempted: attemptedList.length,
+            unattempted: unattemptedList.length,
           },
         }
       }
@@ -1782,41 +2017,92 @@ export const hubDb = {
             ? upcomingWhere
             : baseWhere
 
-      const [rows, allCount, liveCount, upcomingCount] = await Promise.all([
-        prisma.exam.findMany({
-          where: activeWhere,
-          include: {
-            categoryRef: { select: { id: true, code: true, name: true, brandColor: true } },
-            subjectRef: { select: { id: true, name: true } },
-            videoLesson: {
-              select: {
-                id: true,
-                youtubeVideoId: true,
-                title: true,
-                durationSec: true,
-                topicId: true,
+      const userAttemptWhere = userId
+        ? {
+            userId,
+            challengeId: null,
+            OR: [
+              { status: { not: "IN_PROGRESS" as const } },
+              { expiresAt: { gt: now } },
+            ],
+          }
+        : null
+
+      const attemptedTabWhere = userAttemptWhere
+        ? {
+            ...activeWhere,
+            AND: [
+              ...activeWhere.AND,
+              { attempts: { some: userAttemptWhere } },
+            ],
+          }
+        : null
+
+      const unattemptedTabWhere = userAttemptWhere
+        ? {
+            ...activeWhere,
+            AND: [
+              ...activeWhere.AND,
+              { attempts: { none: userAttemptWhere } },
+            ],
+          }
+        : null
+
+      const queryWhere =
+        normalizedAttemptStatus === "ATTEMPTED" && attemptedTabWhere
+          ? attemptedTabWhere
+          : normalizedAttemptStatus === "UNATTEMPTED" && unattemptedTabWhere
+            ? unattemptedTabWhere
+            : activeWhere
+
+      const [rows, allCount, liveCount, upcomingCount, attemptedCount] =
+        await Promise.all([
+          prisma.exam.findMany({
+            where: queryWhere,
+            include: {
+              categoryRef: {
+                select: { id: true, code: true, name: true, brandColor: true },
+              },
+              subjectRef: { select: { id: true, name: true } },
+              videoLesson: {
+                select: {
+                  id: true,
+                  youtubeVideoId: true,
+                  title: true,
+                  durationSec: true,
+                  topicId: true,
+                },
+              },
+              _count: {
+                select: { draftQuestions: true },
               },
             },
-            _count: {
-              select: { draftQuestions: true },
-            },
-          },
-          orderBy: { createdAt: "desc" },
-          skip,
-          take: pageSize,
-        }),
-        prisma.exam.count({ where: baseWhere }),
-        prisma.exam.count({ where: liveWhere }),
-        prisma.exam.count({ where: upcomingWhere }),
-      ])
+            orderBy: { createdAt: "desc" },
+            skip,
+            take: pageSize,
+          }),
+          prisma.exam.count({ where: baseWhere }),
+          prisma.exam.count({ where: liveWhere }),
+          prisma.exam.count({ where: upcomingWhere }),
+          attemptedTabWhere
+            ? prisma.exam.count({ where: attemptedTabWhere })
+            : Promise.resolve(0),
+        ])
 
       const categoryColors = await getFallbackCategoryColors(rows)
-      const total =
+      const tabTotal =
         normalizedTab === "LIVE"
           ? liveCount
           : normalizedTab === "UPCOMING"
             ? upcomingCount
             : allCount
+      const unattemptedCount = Math.max(0, tabTotal - attemptedCount)
+      const total =
+        normalizedAttemptStatus === "ATTEMPTED" && userId
+          ? attemptedCount
+          : normalizedAttemptStatus === "UNATTEMPTED" && userId
+            ? unattemptedCount
+            : tabTotal
 
       const subjectIds = Array.from(
         new Set(
@@ -1830,8 +2116,9 @@ export const hubDb = {
             .filter((id): id is string => Boolean(id))
         )
       )
+      const pageExamIds = rows.map((e) => e.id)
 
-      const [subjectVideos, videoProgressMap] = await Promise.all([
+      const [subjectVideos, videoProgressMap, attemptRows] = await Promise.all([
         subjectIds.length > 0
           ? prisma.videoLesson.findMany({
               where: {
@@ -1843,7 +2130,53 @@ export const hubDb = {
         userId && directVideoIds.length > 0
           ? getVideoProgressMapForUser(userId, directVideoIds)
           : Promise.resolve({} as Record<string, UserVideoProgressSummary>),
+        userId && pageExamIds.length > 0
+          ? prisma.examAttempt.findMany({
+              where: {
+                userId,
+                examId: { in: pageExamIds },
+                challengeId: null,
+              },
+              select: {
+                id: true,
+                examId: true,
+                status: true,
+                expiresAt: true,
+                submittedAt: true,
+                startedAt: true,
+                finalScoreCenti: true,
+                totalCorrect: true,
+                totalWrong: true,
+                totalSkipped: true,
+              },
+            })
+          : Promise.resolve([]),
       ])
+
+      const userAttemptMap = userId
+        ? summarizeUserAttemptsForExams(
+            rows.map((e) => ({
+              id: e.id,
+              type: e.type,
+              status: e.status,
+              endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+              cutoffMarkCenti: e.cutoffMarkCenti ?? null,
+            })),
+            attemptRows.map((a) => ({
+              id: a.id,
+              examId: a.examId,
+              status: a.status,
+              expiresAtMs: a.expiresAt.getTime(),
+              submittedAtMs: a.submittedAt ? a.submittedAt.getTime() : null,
+              startedAtMs: a.startedAt.getTime(),
+              finalScoreCenti: a.finalScoreCenti,
+              totalCorrect: a.totalCorrect,
+              totalWrong: a.totalWrong,
+              totalSkipped: a.totalSkipped,
+            })),
+            now.getTime()
+          )
+        : new Map<string, ExamUserAttemptSummary>()
 
       const videoIdsBySubject = new Map<string, string[]>()
       for (const sv of subjectVideos) {
@@ -1882,6 +2215,7 @@ export const hubDb = {
             durationMin: e.durationMin,
             marksPerCorrectCenti: e.marksPerCorrectCenti,
             negativeMarkCenti: e.negativeMarkCenti,
+            cutoffMarkCenti: e.cutoffMarkCenti ?? null,
             shuffleQuestions: e.shuffleQuestions,
             shuffleOptions: e.shuffleOptions,
             startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
@@ -1904,6 +2238,7 @@ export const hubDb = {
             requireVideoBeforeExam: e.requireVideoBeforeExam,
             minVideoWatchPercent: e.minVideoWatchPercent,
             questionCount: e.questionCount || e._count.draftQuestions,
+            userAttempt: userAttemptMap.get(e.id) ?? null,
             questionIds: [],
           }
         }),
@@ -1914,6 +2249,8 @@ export const hubDb = {
           live: liveCount,
           upcoming: upcomingCount,
           all: allCount,
+          attempted: attemptedCount,
+          unattempted: unattemptedCount,
         },
       }
     },

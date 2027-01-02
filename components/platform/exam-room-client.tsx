@@ -381,6 +381,7 @@ export function ExamRoomClient({
         )
       )
       setExamLaunched(true)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.exams.all })
     } catch (err) {
       if (
         err instanceof ApiError &&
@@ -414,6 +415,7 @@ export function ExamRoomClient({
     selectedExamMode,
     fetchExamResult,
     hydrateAttemptQuestions,
+    queryClient,
   ])
 
   useEffect(() => {
@@ -452,6 +454,7 @@ export function ExamRoomClient({
             Math.ceil((data.attempt.expiresAtMs - Date.now()) / 1000)
           )
         )
+        void queryClient.invalidateQueries({ queryKey: queryKeys.exams.all })
       } catch (err) {
         if (!active) return
         if (
@@ -504,6 +507,7 @@ export function ExamRoomClient({
     challengeId,
     selectedExamMode,
     hydrateAttemptQuestions,
+    queryClient,
   ])
 
   // Live countdown ticker & automatic result unlock when Live Exam closes

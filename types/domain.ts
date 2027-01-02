@@ -209,6 +209,22 @@ export interface ExamCategory {
   examCount?: number
 }
 
+export interface ExamUserAttemptSummary {
+  attemptCount: number
+  inProgressAttemptId: string | null
+  inProgressExpiresAtMs: number | null
+  latestAttemptId: string | null
+  latestSubmittedAtMs: number | null
+  bestScoreCenti: number | null
+  latestScoreCenti: number | null
+  bestAccuracyPct: number | null
+  totalCorrect: number | null
+  totalWrong: number | null
+  totalSkipped: number | null
+  passedCutoff: boolean | null
+  resultSealed: boolean
+}
+
 export interface Exam {
   id: string
   title: string
@@ -257,6 +273,7 @@ export interface Exam {
   studyMaterialVideoCount?: number
   requireVideoBeforeExam?: boolean
   minVideoWatchPercent?: number
+  userAttempt?: ExamUserAttemptSummary | null
   questionIds: string[]
 }
 
