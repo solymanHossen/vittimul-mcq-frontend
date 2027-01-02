@@ -48,6 +48,7 @@ import type {
   PreparationUpdateInput,
 } from "@/types/preparation"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { useResettablePage } from "@/hooks/use-resettable-page"
 import { cn } from "@/lib/utils"
 import {
@@ -118,6 +119,13 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
@@ -316,6 +324,7 @@ export function PreparationClient() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const queryClient = useQueryClient()
+  const isMobile = useIsMobile()
 
   const rawKind = (searchParams?.get("kind") ?? "ALL").trim().toUpperCase()
   const urlKind = VALID_KINDS.has(rawKind) ? rawKind : "ALL"
@@ -581,6 +590,8 @@ export function PreparationClient() {
   const activeKindMeta =
     kind !== "ALL" ? PREPARATION_KINDS[kind as PreparationKind] : null
   const activeFacetCount = (kind !== "ALL" ? 1 : 0) + (pinnedOnly ? 1 : 0)
+  const mobileActiveFilterCount =
+    activeFacetCount + (debouncedSearch ? 1 : 0)
 
   const resetFilters = () => {
     setKindState("ALL")
@@ -672,7 +683,7 @@ export function PreparationClient() {
       <Card
         key={item.id}
         className={cn(
-          "relative gap-3 rounded-[22px] border-border/70 bg-surface-elevated pt-4 shadow-sm transition-[border-color,box-shadow] duration-200 sm:gap-3.5 sm:rounded-[24px] sm:pt-5",
+          "relative gap-3 rounded-[22px] border-border/70 bg-surface-elevated pt-4 shadow-sm transition-[border-color,box-shadow] duration-200 md:gap-3.5 md:rounded-[24px] md:pt-5",
           !unavailable && "hover:border-primary/30 hover:shadow-md",
           item.pinned &&
             !item.completed &&
@@ -688,18 +699,18 @@ export function PreparationClient() {
           />
         )}
 
-        <CardHeader className="gap-x-2.5 px-4 sm:gap-x-3 sm:px-5">
-          <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
+        <CardHeader className="gap-x-2.5 px-3.5 md:gap-x-3 md:px-5">
+          <div className="flex min-w-0 items-start gap-3 md:gap-3.5">
             <div
               aria-hidden="true"
               className={cn(
-                "flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors sm:size-11",
+                "flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors md:size-11",
                 unavailable
                   ? KIND_TONE_STYLES.warning.icon
                   : toneStyle.icon
               )}
             >
-              <Icon className="size-[18px] stroke-[1.9] sm:size-5" />
+              <Icon className="size-[18px] stroke-[1.9] md:size-5" />
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -762,7 +773,7 @@ export function PreparationClient() {
 
               <CardTitle
                 className={cn(
-                  "font-display text-[17px] leading-snug font-bold tracking-[-0.015em] text-pretty text-foreground wrap-anywhere sm:text-[18px]",
+                  "font-display text-[16px] leading-snug font-bold tracking-[-0.015em] text-pretty text-foreground wrap-anywhere md:text-[18px]",
                   unavailable && "text-muted-foreground"
                 )}
               >
@@ -771,10 +782,10 @@ export function PreparationClient() {
             </div>
           </div>
 
-          <CardAction className="-mr-1 flex items-center gap-1.5">
+          <CardAction className="-mr-1 flex items-center gap-1">
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="inline-flex size-8 items-center justify-center rounded-full transition-colors hover:bg-muted/60">
+                <span className="inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-muted/60 md:size-8">
                   <Checkbox
                     checked={item.completed}
                     disabled={busy || unavailable}
@@ -801,7 +812,7 @@ export function PreparationClient() {
                     variant="ghost"
                     size="icon-sm"
                     disabled={busy}
-                    className="size-8 rounded-full text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                    className="size-9 min-h-9! rounded-full text-muted-foreground hover:bg-muted/70 hover:text-foreground md:size-8 md:min-h-8!"
                     aria-label={`আরও অপশন: ${item.title}`}
                   >
                     <MoreHorizontal aria-hidden="true" />
@@ -867,9 +878,9 @@ export function PreparationClient() {
         </CardHeader>
 
         {hasBodyContent && (
-          <CardContent className="flex flex-col gap-2.5 px-4 sm:gap-3 sm:px-5">
+          <CardContent className="flex flex-col gap-2.5 px-3.5 md:gap-3 md:px-5">
             {(hasMastery || hasVideos) && (
-              <div className="flex flex-col gap-2 rounded-2xl border border-border/45 bg-muted/45 px-3.5 py-2.5 tabular-nums sm:gap-2.5 sm:px-4 sm:py-3">
+              <div className="flex flex-col gap-2 rounded-2xl border border-border/45 bg-muted/45 px-3.5 py-2.5 tabular-nums md:gap-2.5 md:px-4 md:py-3">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
                   {hasMastery ? (
                     <div className="flex items-baseline gap-2">
@@ -1065,7 +1076,7 @@ export function PreparationClient() {
           </CardContent>
         )}
 
-        <CardFooter className="mt-auto justify-between gap-3 border-t-0 bg-transparent px-4 pt-0.5 pb-3.5 sm:px-5 sm:pb-4">
+        <CardFooter className="mt-auto justify-between gap-3 border-t-0 bg-transparent px-3.5 pt-0.5 pb-3.5 md:px-5 md:pb-4">
           {!unavailable && !item.completed ? (
             <Toggle
               variant="default"
@@ -1083,7 +1094,7 @@ export function PreparationClient() {
                   ? `ফোকাস থেকে সরান: ${item.title}`
                   : `আজকের ফোকাসে পিন করুন: ${item.title}`
               }
-              className="h-8 gap-1.5 rounded-full border border-transparent px-3 text-xs font-semibold text-muted-foreground hover:bg-muted/70 hover:text-foreground aria-pressed:border-primary/20 aria-pressed:bg-accent aria-pressed:font-bold aria-pressed:text-accent-text data-[state=on]:border-primary/20 data-[state=on]:bg-accent data-[state=on]:font-bold data-[state=on]:text-accent-text"
+              className="h-9 gap-1.5 rounded-full border border-transparent px-3 text-xs font-semibold text-muted-foreground hover:bg-muted/70 hover:text-foreground aria-pressed:border-primary/20 aria-pressed:bg-accent aria-pressed:font-bold aria-pressed:text-accent-text data-[state=on]:border-primary/20 data-[state=on]:bg-accent data-[state=on]:font-bold data-[state=on]:text-accent-text md:h-8"
             >
               <Pin aria-hidden="true" />
               {item.pinned ? "ফোকাসে আছে" : "ফোকাস"}
@@ -1117,7 +1128,7 @@ export function PreparationClient() {
               size="sm"
               disabled={busy}
               onClick={() => remove.mutate(item.id)}
-              className="h-9 rounded-full px-4"
+              className="h-9 min-h-9! rounded-full px-4"
             >
               {remove.isPending && remove.variables === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -1132,7 +1143,7 @@ export function PreparationClient() {
               onClick={() => void launchDrill(item)}
               variant={item.completed ? "outline" : "default"}
               size="sm"
-              className="h-9 rounded-full px-4.5 shadow-2xs"
+              className="h-9 min-h-9! rounded-full px-4 shadow-2xs md:px-4.5"
             >
               {launchingId === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -1146,7 +1157,7 @@ export function PreparationClient() {
               asChild
               variant={hasResume || !item.completed ? "default" : "outline"}
               size="sm"
-              className="group/cta h-9 rounded-full px-4.5 shadow-2xs"
+              className="group/cta h-9 min-h-9! rounded-full px-4 shadow-2xs md:px-4.5"
             >
               <Link href={item.href}>
                 {primaryCtaLabel}
@@ -1163,21 +1174,109 @@ export function PreparationClient() {
     )
   }
 
+  const filterTriggerButton = (
+    <Button
+      type="button"
+      variant={
+        (isMobile ? mobileActiveFilterCount : activeFacetCount) > 0
+          ? "outline-primary"
+          : "outline"
+      }
+      onClick={isMobile ? () => setFiltersOpen(true) : undefined}
+      className="relative size-11 shrink-0 rounded-full border-border/80 bg-surface-elevated p-0 font-bold shadow-2xs md:h-10 md:w-auto md:gap-2 md:px-4"
+    >
+      <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
+      <span className="sr-only md:not-sr-only">ফিল্টার</span>
+      {mobileActiveFilterCount > 0 && (
+        <span
+          aria-hidden="true"
+          className="absolute -top-1 -right-1 flex size-[18px] items-center justify-center rounded-full bg-primary text-[10px] font-extrabold text-primary-foreground tabular-nums shadow-xs ring-2 ring-background md:hidden"
+        >
+          {mobileActiveFilterCount}
+        </span>
+      )}
+      {activeFacetCount > 0 && (
+        <Badge variant="default" className="hidden tabular-nums md:inline-flex">
+          {activeFacetCount}
+        </Badge>
+      )}
+    </Button>
+  )
+
+  const renderFilterFields = (closeOnKindSelect: boolean, switchId: string) => (
+    <FieldGroup className="gap-4">
+      <Field>
+        <FieldLabel>কাজের ধরন</FieldLabel>
+        <ToggleGroup
+          type="single"
+          variant="surface"
+          size="sm"
+          value={kind}
+          onValueChange={(next) => {
+            if (next) {
+              setKind(next)
+              if (closeOnKindSelect) setFiltersOpen(false)
+            }
+          }}
+          aria-label="প্রস্তুতির ধরন"
+          className="grid w-full grid-cols-2"
+        >
+          {kindOptions.map((option) => {
+            const OptionIcon = option.icon
+            return (
+              <ToggleGroupItem
+                key={option.value}
+                value={option.value}
+                className="h-10 w-full justify-between rounded-xl px-3 md:h-9"
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <OptionIcon aria-hidden="true" />
+                  <span className="truncate">{option.label}</span>
+                </span>
+                {typeof option.count === "number" && (
+                  <span className="tabular-nums">{option.count}</span>
+                )}
+              </ToggleGroupItem>
+            )
+          })}
+        </ToggleGroup>
+      </Field>
+
+      <Separator />
+
+      <Field orientation="horizontal" className="justify-between">
+        <FieldLabel htmlFor={switchId} className="flex items-center gap-2">
+          <span>শুধু আজকের ফোকাস</span>
+          {pinnedCount > 0 && (
+            <Badge variant="accent" className="tabular-nums">
+              {pinnedCount}
+            </Badge>
+          )}
+        </FieldLabel>
+        <Switch
+          id={switchId}
+          checked={pinnedOnly}
+          onCheckedChange={setPinnedOnly}
+        />
+      </Field>
+    </FieldGroup>
+  )
+
   return (
     <TooltipProvider>
-      <div lang="bn" className="flex w-full min-w-0 flex-col gap-3.5 sm:gap-5">
-        {/* Compact Single-Row Mobile / Airy Desktop Header */}
-        <header className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-            <h1 className="font-display text-[22px] leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
+      <div lang="bn" className="flex w-full min-w-0 flex-col gap-3 md:gap-5">
+        {/* Desktop Header (screen-reader only on mobile so mobile stays 1 ultra-clean line) */}
+        <header className="sr-only md:not-sr-only md:flex md:flex-wrap md:items-center md:justify-between md:gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-display text-3xl leading-tight font-extrabold tracking-tight text-foreground">
               আমার প্রস্তুতি
             </h1>
             {counts && counts.all > 0 && (
-              <div className="inline-flex w-fit items-center gap-2 text-[11px] font-bold text-muted-foreground tabular-nums sm:gap-2.5 sm:rounded-full sm:border sm:border-border/75 sm:bg-surface-elevated sm:px-3.5 sm:py-1.5 sm:text-xs sm:text-foreground sm:shadow-2xs">
+              <div className="inline-flex items-center gap-2.5 rounded-full border border-border/75 bg-surface-elevated px-3.5 py-1.5 text-xs font-bold text-foreground shadow-2xs tabular-nums">
                 <Progress
                   value={completionPct}
                   label={`প্রস্তুতির অগ্রগতি ${completionPct}%`}
-                  className="h-1.5 w-10 bg-border/65 sm:w-12"
+                  className="h-1.5 w-12 bg-border/65"
                   indicatorClassName={
                     remainingCount === 0 ? "bg-success" : "bg-primary"
                   }
@@ -1192,40 +1291,44 @@ export function PreparationClient() {
 
           <Button
             onClick={() => openAddDialog()}
-            className="h-9 shrink-0 rounded-full px-3.5 text-xs font-bold shadow-xs sm:h-10 sm:px-5 sm:text-sm"
+            className="h-10 rounded-full px-5 font-bold shadow-xs"
           >
             <Plus data-icon="inline-start" aria-hidden="true" />
             যোগ করুন
           </Button>
         </header>
 
-        {/* Compact Single-Row Mobile Segmented Bar / Airy Desktop Pill Bar */}
+        {/* Single-Line Mobile Command Bar / Airy Desktop Pill Bar */}
         <section
           aria-label="আমার প্রস্তুতি ফিল্টার"
-          className="flex flex-col gap-2.5 sm:gap-3"
+          className="flex flex-col gap-2.5 md:gap-3"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
-            <div className="order-1 flex min-w-0 items-center gap-2">
-              <Tabs value={status} onValueChange={setStatus} className="min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
+              <Tabs
+                value={status}
+                onValueChange={setStatus}
+                className="min-w-0 flex-1 md:flex-none"
+              >
                 <TabsList
                   aria-label="প্রস্তুতির অবস্থা"
-                  className="h-9 gap-0.5 rounded-full border border-border/65 bg-muted/65 p-1 sm:h-auto sm:gap-2 sm:border-0 sm:bg-transparent sm:p-0"
+                  className="h-11 w-full gap-1 rounded-full border border-border/70 bg-muted/70 p-1 md:h-auto md:w-fit md:gap-2 md:border-0 md:bg-transparent md:p-0"
                 >
                   <TabsTrigger
                     value="active"
-                    className="h-7 min-h-0 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-bold text-foreground/75 shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-2xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-bold data-active:text-accent-text sm:h-10 sm:bg-muted/75 sm:px-4 sm:text-sm sm:hover:bg-muted sm:data-[state=active]:border-primary/45 sm:data-[state=active]:bg-accent/70 sm:data-active:border-primary/45 sm:data-active:bg-accent/70"
+                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-1.5 py-0 text-xs font-bold text-foreground/75 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-10 md:flex-none md:bg-muted/75 md:px-4 md:text-sm md:font-bold md:hover:bg-muted md:data-[state=active]:border-primary/45 md:data-[state=active]:bg-accent/70 md:data-[state=active]:font-bold md:data-[state=active]:shadow-2xs md:data-active:border-primary/45 md:data-active:bg-accent/70 md:data-active:font-bold"
                   >
                     বাকি{counts ? ` ${remainingCount}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="completed"
-                    className="h-7 min-h-0 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-bold text-foreground/75 shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-2xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-bold data-active:text-accent-text sm:h-10 sm:bg-muted/75 sm:px-4 sm:text-sm sm:hover:bg-muted sm:data-[state=active]:border-primary/45 sm:data-[state=active]:bg-accent/70 sm:data-active:border-primary/45 sm:data-active:bg-accent/70"
+                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-1.5 py-0 text-xs font-bold text-foreground/75 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-10 md:flex-none md:bg-muted/75 md:px-4 md:text-sm md:font-bold md:hover:bg-muted md:data-[state=active]:border-primary/45 md:data-[state=active]:bg-accent/70 md:data-[state=active]:font-bold md:data-[state=active]:shadow-2xs md:data-active:border-primary/45 md:data-active:bg-accent/70 md:data-active:font-bold"
                   >
                     সম্পন্ন{counts ? ` ${counts.completed}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="all"
-                    className="h-7 min-h-0 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-bold text-foreground/75 shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-2xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-bold data-active:text-accent-text sm:h-10 sm:bg-muted/75 sm:px-4 sm:text-sm sm:hover:bg-muted sm:data-[state=active]:border-primary/45 sm:data-[state=active]:bg-accent/70 sm:data-active:border-primary/45 sm:data-active:bg-accent/70"
+                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-1.5 py-0 text-xs font-bold text-foreground/75 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-10 md:flex-none md:bg-muted/75 md:px-4 md:text-sm md:font-bold md:hover:bg-muted md:data-[state=active]:border-primary/45 md:data-[state=active]:bg-accent/70 md:data-[state=active]:font-bold md:data-[state=active]:shadow-2xs md:data-active:border-primary/45 md:data-active:bg-accent/70 md:data-active:font-bold"
                   >
                     সব{counts ? ` ${counts.all}` : ""}
                   </TabsTrigger>
@@ -1239,7 +1342,7 @@ export function PreparationClient() {
                   pressed={pinnedOnly}
                   onPressedChange={setPinnedOnly}
                   aria-label="শুধু আজকের ফোকাস দেখুন"
-                  className="hidden h-10 gap-1.5 rounded-full border-border/75 bg-surface-elevated px-4 text-sm font-bold shadow-2xs sm:inline-flex"
+                  className="hidden h-10 gap-1.5 rounded-full border-border/75 bg-surface-elevated px-4 text-sm font-bold shadow-2xs md:inline-flex"
                 >
                   <Pin aria-hidden="true" />
                   ফোকাস {pinnedCount}
@@ -1247,184 +1350,123 @@ export function PreparationClient() {
               )}
             </div>
 
-            {(searchOpen || search) && (
-              <InputGroup className="order-3 h-9 w-full rounded-full border-border/80 bg-surface-elevated shadow-2xs sm:order-2 sm:ml-auto sm:h-10 sm:w-64">
-                <InputGroupAddon align="inline-start">
-                  <Search aria-hidden="true" />
-                </InputGroupAddon>
-                <InputGroupInput
-                  ref={searchInputRef}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") {
-                      setSearch("")
-                      setSearchOpen(false)
-                      syncUrl({ q: "" })
-                    }
-                  }}
-                  placeholder="বিষয় বা নোট খুঁজুন…"
-                  aria-label="প্রস্তুতির তালিকায় খুঁজুন"
-                  className="text-sm font-medium"
-                />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    className="rounded-full"
-                    aria-label="অনুসন্ধান বন্ধ করুন"
-                    onClick={() => {
-                      setSearch("")
-                      setSearchOpen(false)
-                      syncUrl({ q: "" })
-                    }}
-                  >
-                    <X aria-hidden="true" />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              </InputGroup>
-            )}
-
-            <div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-3 sm:gap-2">
-              {!(searchOpen || search) && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label="প্রস্তুতির তালিকায় খুঁজুন"
-                      onClick={() => {
-                        setSearchOpen(true)
-                        requestAnimationFrame(() =>
-                          searchInputRef.current?.focus()
-                        )
-                      }}
-                      className="size-9 rounded-full border-border/80 bg-surface-elevated text-muted-foreground shadow-2xs hover:border-primary/35 hover:text-foreground sm:size-10"
-                    >
+            <div className="flex shrink-0 items-center gap-2">
+              {/* Desktop inline expandable search (on mobile, search lives inside the Filter Sheet) */}
+              <div className="hidden items-center md:flex">
+                {searchOpen || search ? (
+                  <InputGroup className="h-10 w-64 rounded-full border-border/80 bg-surface-elevated shadow-2xs">
+                    <InputGroupAddon align="inline-start">
                       <Search aria-hidden="true" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>খুঁজুন</TooltipContent>
-                </Tooltip>
-              )}
-
-              <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant={activeFacetCount > 0 ? "outline-primary" : "outline"}
-                    className={cn(
-                      "h-9 rounded-full border-border/80 bg-surface-elevated font-bold shadow-2xs sm:h-10 sm:w-auto sm:px-4",
-                      activeFacetCount > 0 ? "gap-1.5 px-2.5" : "size-9 px-0"
-                    )}
-                  >
-                    <SlidersHorizontal
-                      data-icon="inline-start"
-                      aria-hidden="true"
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      ref={searchInputRef}
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          setSearch("")
+                          setSearchOpen(false)
+                          syncUrl({ q: "" })
+                        }
+                      }}
+                      placeholder="বিষয় বা নোট খুঁজুন…"
+                      aria-label="প্রস্তুতির তালিকায় খুঁজুন"
+                      className="text-sm font-medium"
                     />
-                    <span className="sr-only sm:not-sr-only">ফিল্টার</span>
-                    {activeFacetCount > 0 && (
-                      <Badge
-                        variant="default"
-                        className="size-4.5 justify-center p-0 text-[10px] tabular-nums sm:size-auto sm:px-2 sm:py-0.5 sm:text-[11px]"
-                      >
-                        {activeFacetCount}
-                      </Badge>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  className="w-[min(20rem,calc(100vw-2rem))] rounded-2xl p-4"
-                >
-                  <PopoverHeader>
-                    <PopoverTitle>প্রস্তুতি ফিল্টার</PopoverTitle>
-                    <PopoverDescription>
-                      ধরন বা অগ্রাধিকার অনুযায়ী তালিকা দেখুন।
-                    </PopoverDescription>
-                  </PopoverHeader>
-                  <Separator />
-                  <FieldGroup className="gap-4">
-                    <Field>
-                      <FieldLabel>কাজের ধরন</FieldLabel>
-                      <ToggleGroup
-                        type="single"
-                        variant="surface"
-                        size="sm"
-                        value={kind}
-                        onValueChange={(next) => {
-                          if (next) {
-                            setKind(next)
-                            setFiltersOpen(false)
-                          }
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupButton
+                        size="icon-xs"
+                        className="rounded-full"
+                        aria-label="অনুসন্ধান বন্ধ করুন"
+                        onClick={() => {
+                          setSearch("")
+                          setSearchOpen(false)
+                          syncUrl({ q: "" })
                         }}
-                        aria-label="প্রস্তুতির ধরন"
-                        className="grid w-full grid-cols-2"
                       >
-                        {kindOptions.map((option) => {
-                          const Icon = option.icon
-                          return (
-                            <ToggleGroupItem
-                              key={option.value}
-                              value={option.value}
-                              className="h-9 w-full justify-between"
-                            >
-                              <span className="flex min-w-0 items-center gap-1.5">
-                                <Icon aria-hidden="true" />
-                                <span className="truncate">{option.label}</span>
-                              </span>
-                              {typeof option.count === "number" && (
-                                <span className="tabular-nums">
-                                  {option.count}
-                                </span>
-                              )}
-                            </ToggleGroupItem>
-                          )
-                        })}
-                      </ToggleGroup>
-                    </Field>
-
-                    <Separator />
-
-                    <Field orientation="horizontal" className="justify-between">
-                      <FieldLabel htmlFor="prep-filter-pinned">
-                        শুধু আজকের ফোকাস
-                      </FieldLabel>
-                      <Switch
-                        id="prep-filter-pinned"
-                        checked={pinnedOnly}
-                        onCheckedChange={setPinnedOnly}
-                      />
-                    </Field>
-                  </FieldGroup>
-
-                  {activeFacetCount > 0 && (
-                    <>
-                      <Separator />
+                        <X aria-hidden="true" />
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  </InputGroup>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
                       <Button
                         type="button"
-                        variant="ghost"
-                        size="sm"
+                        variant="outline"
+                        size="icon"
+                        aria-label="প্রস্তুতির তালিকায় খুঁজুন"
                         onClick={() => {
-                          setKindState("ALL")
-                          setPinnedOnlyState(false)
-                          syncUrl({ kind: "ALL", pinnedOnly: false })
+                          setSearchOpen(true)
+                          requestAnimationFrame(() =>
+                            searchInputRef.current?.focus()
+                          )
                         }}
+                        className="size-10 rounded-full border-border/80 bg-surface-elevated text-muted-foreground shadow-2xs hover:border-primary/35 hover:text-foreground"
                       >
-                        <FilterX data-icon="inline-start" aria-hidden="true" />
-                        সব মুছুন
+                        <Search aria-hidden="true" />
                       </Button>
-                    </>
-                  )}
-                </PopoverContent>
-              </Popover>
+                    </TooltipTrigger>
+                    <TooltipContent>খুঁজুন</TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+
+              {isMobile ? (
+                filterTriggerButton
+              ) : (
+                <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
+                  <PopoverTrigger asChild>{filterTriggerButton}</PopoverTrigger>
+                  <PopoverContent align="end" className="w-80 rounded-2xl p-4">
+                    <PopoverHeader>
+                      <PopoverTitle>প্রস্তুতি ফিল্টার</PopoverTitle>
+                      <PopoverDescription>
+                        ধরন বা অগ্রাধিকার অনুযায়ী তালিকা দেখুন।
+                      </PopoverDescription>
+                    </PopoverHeader>
+                    <Separator />
+                    {renderFilterFields(true, "prep-filter-pinned")}
+                    {activeFacetCount > 0 && (
+                      <>
+                        <Separator />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setKindState("ALL")
+                            setPinnedOnlyState(false)
+                            syncUrl({ kind: "ALL", pinnedOnly: false })
+                          }}
+                        >
+                          <FilterX
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                          সব মুছুন
+                        </Button>
+                      </>
+                    )}
+                  </PopoverContent>
+                </Popover>
+              )}
+
+              {/* Mobile circular primary + button right on the single line */}
+              <Button
+                type="button"
+                onClick={() => openAddDialog()}
+                aria-label="নতুন প্রস্তুতি যোগ করুন"
+                className="size-11 shrink-0 rounded-full p-0 shadow-sm md:hidden"
+              >
+                <Plus className="size-5 stroke-[2.4]" aria-hidden="true" />
+              </Button>
             </div>
           </div>
 
           {hasChipFilters && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
               {kind !== "ALL" && activeKindMeta && (
-                <Badge variant="accent">
+                <Badge variant="accent" className="h-7 gap-1 pr-1 pl-2.5 text-xs">
                   ধরন: {activeKindMeta.label}
                   <Button
                     type="button"
@@ -1432,14 +1474,14 @@ export function PreparationClient() {
                     size="icon-xs"
                     aria-label="ধরন ফিল্টার মুছুন"
                     onClick={() => setKind("ALL")}
-                    className="size-4"
+                    className="size-5 min-h-0! rounded-full"
                   >
                     <X aria-hidden="true" />
                   </Button>
                 </Badge>
               )}
               {pinnedOnly && (
-                <Badge variant="accent">
+                <Badge variant="accent" className="h-7 gap-1 pr-1 pl-2.5 text-xs">
                   আজকের ফোকাস
                   <Button
                     type="button"
@@ -1447,14 +1489,14 @@ export function PreparationClient() {
                     size="icon-xs"
                     aria-label="ফোকাস ফিল্টার মুছুন"
                     onClick={() => setPinnedOnly(false)}
-                    className="size-4"
+                    className="size-5 min-h-0! rounded-full"
                   >
                     <X aria-hidden="true" />
                   </Button>
                 </Badge>
               )}
               {debouncedSearch && (
-                <Badge variant="accent">
+                <Badge variant="accent" className="h-7 gap-1 pr-1 pl-2.5 text-xs">
                   খুঁজুন: “{debouncedSearch}”
                   <Button
                     type="button"
@@ -1465,7 +1507,7 @@ export function PreparationClient() {
                       setSearch("")
                       syncUrl({ q: "" })
                     }}
-                    className="size-4"
+                    className="size-5 min-h-0! rounded-full"
                   >
                     <X aria-hidden="true" />
                   </Button>
@@ -1476,6 +1518,7 @@ export function PreparationClient() {
                 variant="ghost"
                 size="xs"
                 onClick={resetFilters}
+                className="h-7 min-h-0! rounded-full px-2.5 text-xs"
               >
                 <FilterX data-icon="inline-start" aria-hidden="true" />
                 সব মুছুন
@@ -1484,31 +1527,131 @@ export function PreparationClient() {
           )}
         </section>
 
+        {/* Native Mobile Bottom Sheet for Search, Progress & Filters */}
+        {isMobile && (
+          <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+            <SheetContent
+              side="bottom"
+              className="max-h-[85dvh] gap-4 overflow-y-auto rounded-t-[28px] border-t border-border/80 bg-surface-elevated px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            >
+              <span
+                aria-hidden="true"
+                className="mx-auto h-1 w-10 shrink-0 rounded-full bg-border"
+              />
+              <SheetHeader className="p-0 pr-8">
+                <SheetTitle className="font-display text-base font-extrabold">
+                  খুঁজুন ও ফিল্টার
+                </SheetTitle>
+                <SheetDescription className="text-xs">
+                  দ্রুত খুঁজুন অথবা কাজের ধরন বাছাই করুন।
+                </SheetDescription>
+              </SheetHeader>
+
+              {counts && counts.all > 0 && (
+                <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-muted/45 px-3.5 py-2.5 tabular-nums">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span className="text-muted-foreground">
+                      মোট অগ্রগতি
+                    </span>
+                    <span className="text-foreground">
+                      {counts.completed}/{counts.all} সম্পন্ন · {completionPct}%
+                    </span>
+                  </div>
+                  <Progress
+                    value={completionPct}
+                    label={`প্রস্তুতির অগ্রগতি ${completionPct}%`}
+                    className="h-1.5 bg-border/65"
+                    indicatorClassName={
+                      remainingCount === 0 ? "bg-success" : "bg-primary"
+                    }
+                  />
+                </div>
+              )}
+
+              <InputGroup className="h-11 rounded-full border-border/80 bg-background shadow-2xs">
+                <InputGroupAddon align="inline-start">
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="বিষয়, পরীক্ষা বা নোট খুঁজুন…"
+                  aria-label="প্রস্তুতির তালিকায় খুঁজুন"
+                  className="text-base font-medium md:text-sm"
+                />
+                {search && (
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      className="size-7 min-h-0! rounded-full"
+                      aria-label="অনুসন্ধান মুছুন"
+                      onClick={() => {
+                        setSearch("")
+                        syncUrl({ q: "" })
+                      }}
+                    >
+                      <X aria-hidden="true" />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                )}
+              </InputGroup>
+
+              {renderFilterFields(false, "prep-mobile-filter-pinned")}
+
+              <div className="flex items-center gap-2 pt-1">
+                {mobileActiveFilterCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setKindState("ALL")
+                      setPinnedOnlyState(false)
+                      setSearch("")
+                      syncUrl({ kind: "ALL", pinnedOnly: false, q: "" })
+                    }}
+                    className="h-11 flex-1 rounded-full font-bold"
+                  >
+                    <FilterX data-icon="inline-start" aria-hidden="true" />
+                    সব মুছুন
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  onClick={() => setFiltersOpen(false)}
+                  className="h-11 flex-1 rounded-full font-bold"
+                >
+                  ফলাফল দেখুন
+                </Button>
+              </div>
+            </SheetContent>
+          </Sheet>
+        )}
+
         {/* Main Modern 2-Column Card Grid */}
         {list.isPending && !list.data ? (
           <div
             role="status"
             aria-label="প্রস্তুতির তালিকা লোড হচ্ছে"
-            className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5"
+            className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2 lg:gap-5"
           >
             {[1, 2, 3, 4].map((id) => (
               <Card
                 key={id}
-                className="gap-3.5 rounded-[24px] border-border/70 bg-surface-elevated pt-5 shadow-sm"
+                className="gap-3 rounded-[22px] border-border/70 bg-surface-elevated pt-4 shadow-sm md:gap-3.5 md:rounded-[24px] md:pt-5"
               >
-                <CardHeader className="px-5">
-                  <div className="flex items-start gap-3.5">
-                    <Skeleton className="size-11 shrink-0 rounded-full" />
+                <CardHeader className="px-3.5 md:px-5">
+                  <div className="flex items-start gap-3 md:gap-3.5">
+                    <Skeleton className="size-10 shrink-0 rounded-full md:size-11" />
                     <div className="flex flex-1 flex-col gap-2 pt-0.5">
                       <Skeleton className="h-3.5 w-36 rounded-full" />
                       <Skeleton className="h-5 w-4/5 rounded-md" />
                     </div>
                   </div>
                 </CardHeader>
-                <CardContent className="px-5">
+                <CardContent className="px-3.5 md:px-5">
                   <Skeleton className="h-16 w-full rounded-2xl" />
                 </CardContent>
-                <CardFooter className="mt-auto justify-between border-t-0 bg-transparent px-5 pt-0.5 pb-4">
+                <CardFooter className="mt-auto justify-between border-t-0 bg-transparent px-3.5 pt-0.5 pb-3.5 md:px-5 md:pb-4">
                   <Skeleton className="h-7 w-20 rounded-full" />
                   <Skeleton className="h-9 w-24 rounded-full" />
                 </CardFooter>
@@ -1603,13 +1746,13 @@ export function PreparationClient() {
               list.isFetching && "opacity-60"
             )}
           >
-            <section aria-label="আজকের ফোকাস" className="flex flex-col gap-3.5">
+            <section aria-label="আজকের ফোকাস" className="flex flex-col gap-2.5 md:gap-3.5">
               <div className="flex items-center gap-2">
                 <Pin
                   className="size-4 text-accent-text"
                   aria-hidden="true"
                 />
-                <h2 className="font-display text-base font-bold tracking-tight text-foreground">
+                <h2 className="font-display text-sm font-bold tracking-tight text-foreground md:text-base">
                   আজকের ফোকাস
                 </h2>
                 <Badge
@@ -1619,14 +1762,14 @@ export function PreparationClient() {
                   {pinnedItems.length}
                 </Badge>
               </div>
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
+              <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2 lg:gap-5">
                 {pinnedItems.map(renderCard)}
               </div>
             </section>
 
-            <section aria-label="বাকি কাজ" className="flex flex-col gap-3.5">
+            <section aria-label="বাকি কাজ" className="flex flex-col gap-2.5 md:gap-3.5">
               <div className="flex items-center gap-2">
-                <h2 className="font-display text-base font-bold tracking-tight text-foreground">
+                <h2 className="font-display text-sm font-bold tracking-tight text-foreground md:text-base">
                   বাকি কাজ
                 </h2>
                 <Badge
@@ -1636,7 +1779,7 @@ export function PreparationClient() {
                   {regularItems.length}
                 </Badge>
               </div>
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
+              <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2 lg:gap-5">
                 {regularItems.map(renderCard)}
               </div>
             </section>
@@ -1645,7 +1788,7 @@ export function PreparationClient() {
           <section
             aria-label="আমার প্রস্তুতির তালিকা"
             className={cn(
-              "grid grid-cols-1 gap-4 transition-opacity lg:grid-cols-2 lg:gap-5",
+              "grid grid-cols-1 gap-3 transition-opacity md:gap-4 lg:grid-cols-2 lg:gap-5",
               list.isFetching && "opacity-60"
             )}
           >

@@ -370,4 +370,82 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
       screen.getByRole("button", { name: /কাজটি হয়েছে — সম্পন্ন মার্ক করুন/i })
     ).toBeInTheDocument()
   })
+
+  it("opens native mobile bottom sheet with search, progress, and filters on phone viewports", async () => {
+    const user = userEvent.setup()
+    const origWidth = window.innerWidth
+    Object.defineProperty(window, "innerWidth", {
+      writable: true,
+      configurable: true,
+      value: 375,
+    })
+
+    try {
+      vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+        jsonResponse({
+          items: [
+            {
+              id: "study-m1",
+              kind: "STUDY",
+              title: "Mobile Compact Item",
+              subtitle: "Bangla",
+              href: "/study-materials?topicId=t1",
+              completed: false,
+              pinned: false,
+              targetDateIso: null,
+              note: null,
+              available: true,
+              createdAtMs: Date.now(),
+              updatedAtMs: Date.now(),
+            },
+          ],
+          counts: {
+            all: 3,
+            study: 3,
+            exam: 0,
+            practice: 0,
+            review: 0,
+            paper: 0,
+            mistakes: 0,
+            completed: 1,
+            pinned: 0,
+          },
+          pagination: {
+            page: 1,
+            pageSize: 12,
+            total: 1,
+            totalPages: 1,
+            hasPrev: false,
+            hasNext: false,
+          },
+        })
+      )
+
+      render(
+        <QueryClientProvider client={createClient()}>
+          <PreparationClient />
+        </QueryClientProvider>
+      )
+
+      expect(await screen.findByText("Mobile Compact Item")).toBeInTheDocument()
+      expect(
+        screen.getByRole("button", { name: "নতুন প্রস্তুতি যোগ করুন" })
+      ).toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: /ফিল্টার/i }))
+
+      expect(await screen.findByText("খুঁজুন ও ফিল্টার")).toBeInTheDocument()
+      expect(
+        screen.getByPlaceholderText("বিষয়, পরীক্ষা বা নোট খুঁজুন…")
+      ).toBeInTheDocument()
+      expect(screen.getByText("মোট অগ্রগতি")).toBeInTheDocument()
+      expect(screen.getByRole("radio", { name: /পড়ব/i })).toBeInTheDocument()
+    } finally {
+      Object.defineProperty(window, "innerWidth", {
+        writable: true,
+        configurable: true,
+        value: origWidth,
+      })
+    }
+  })
 })
