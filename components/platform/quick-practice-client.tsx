@@ -153,32 +153,6 @@ function getSubjects(graph: CurriculumPayload | null) {
   })
 }
 
-function getMasteryTone(score: number): {
-  textClass: string
-  barClass: string
-  iconToneClass: string
-} {
-  if (score >= 70) {
-    return {
-      textClass: "text-success",
-      barClass: "bg-success",
-      iconToneClass: "bg-success-subtle text-success",
-    }
-  }
-  if (score >= 60) {
-    return {
-      textClass: "text-warning",
-      barClass: "bg-warning",
-      iconToneClass: "bg-warning-subtle text-warning",
-    }
-  }
-  return {
-    textClass: "text-destructive-text",
-    barClass: "bg-destructive",
-    iconToneClass: "bg-destructive-subtle text-destructive-text",
-  }
-}
-
 function getSprintMinutes(count: number): number {
   return Math.max(5, Math.min(180, Math.round(count * 0.75)))
 }
@@ -804,13 +778,13 @@ export function QuickPracticeClient({
 
           <section
             aria-label="Practice setup"
-            className={cn(CARD_SURFACE_CLASS, "@container/practice-setup", "flex flex-col gap-4 rounded-2xl border-primary/20 p-4 shadow-none sm:p-5")}
+            className={cn(CARD_SURFACE_CLASS, "@container/practice-setup", "flex flex-col gap-4 rounded-2xl border-border/80 p-4 shadow-none sm:p-5")}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-                Start a practice
+                Your session
               </h2>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-sm font-bold text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
                 <Clock className="size-3.5" aria-hidden="true" />
                 {sprintMode === "UNTIMED"
                   ? "180 min limit"
@@ -828,7 +802,7 @@ export function QuickPracticeClient({
                   <SelectTrigger
                     id="sprint-subject"
                     aria-label="Practice subject"
-                    className="h-12 w-full rounded-lg text-base font-bold"
+                    className="h-12 w-full rounded-xl border-border bg-background/50 text-base font-bold"
                   >
                     <SelectValue placeholder="All subjects" />
                   </SelectTrigger>
@@ -866,14 +840,14 @@ export function QuickPracticeClient({
                   }}
                   disabled={quickLaunchingId !== null}
                   aria-label="Question count"
-                  className="grid w-full grid-cols-4 gap-1.5 rounded-lg bg-muted/50 p-1"
+                  className="grid w-full grid-cols-4 gap-1 rounded-xl bg-muted/50 p-1"
                 >
                   {SPRINT_COUNTS.map((count) => (
                     <ToggleGroupItem
                       key={count}
                       value={String(count)}
                       aria-label={`${count} questions`}
-                      className="h-10 min-w-0 rounded-md border border-transparent text-lg font-extrabold sm:text-xl tabular-nums data-[state=on]:border-primary data-[state=on]:bg-surface-elevated data-[state=on]:text-accent-text data-[state=on]:shadow-sm"
+                      className="h-10 min-w-0 rounded-lg border border-transparent text-lg font-extrabold sm:text-xl tabular-nums data-[state=on]:border-primary data-[state=on]:bg-surface-elevated data-[state=on]:text-accent-text data-[state=on]:shadow-sm"
                     >
                       {count}
                     </ToggleGroupItem>
@@ -888,7 +862,7 @@ export function QuickPracticeClient({
                   (sprintSubjectId !== "ALL" && !sprintSubject)
                 }
                 onClick={handleLaunchSprint}
-                className="h-12 w-full rounded-lg px-5 text-base font-extrabold xl:min-w-52"
+                className="h-12 w-full rounded-xl px-5 text-base font-extrabold xl:min-w-52"
               >
                 {isSprintLaunching ? (
                   <Spinner data-icon="inline-start" />
@@ -1035,7 +1009,7 @@ export function QuickPracticeClient({
           </section>
           <section
             aria-label="Ready practice presets"
-            className="grid gap-3 sm:grid-cols-2"
+            className="grid divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/80 bg-surface-elevated sm:grid-cols-2 sm:divide-x sm:divide-y-0"
           >
             {SMART_PRESETS.map((preset) => {
               const Icon = preset.icon
@@ -1058,9 +1032,7 @@ export function QuickPracticeClient({
                     })
                   }
                   className={cn(
-                    CARD_SURFACE_CLASS,
-                    CARD_INTERACTIVE_CLASS,
-                    "flex min-h-18 items-center gap-3 px-3.5 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    "flex min-h-20 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                   )}
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
@@ -1099,7 +1071,7 @@ export function QuickPracticeClient({
               chips={rootChips}
               onResetAll={() => setSearch("")}
               leading={
-                <h2 className="hidden font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl md:block">
+                <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                   Browse by Subject
                 </h2>
               }
@@ -1130,7 +1102,7 @@ export function QuickPracticeClient({
             ) : (
               <div
                 className={cn(
-                  "grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3 transition-opacity",
+                  "grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,16.5rem),1fr))] gap-3 transition-opacity",
                   fetching && "opacity-60"
                 )}
               >
@@ -1138,13 +1110,10 @@ export function QuickPracticeClient({
                   const { icon: Icon } = getSubjectVisual(
                     `${subject.slug} ${subject.name}`
                   )
-                  const tone = subject.hasMastery
-                    ? getMasteryTone(subject.avgMastery)
-                    : {
-                        textClass: "text-muted-foreground",
-                        barClass: "bg-primary",
-                        iconToneClass: "bg-accent text-accent-text",
-                      }
+                  const tone = {
+                    textClass: "text-muted-foreground",
+                    barClass: subject.avgMastery >= 70 ? "bg-success" : "bg-primary",
+                  }
                   const chapterLabel =
                     subject.topics.length === 1
                       ? "1 Chapter"
@@ -1157,24 +1126,23 @@ export function QuickPracticeClient({
                       onClick={() => setSelectedSubjectId(subject.id)}
                       className={cn(
                         CARD_SURFACE_CLASS,
-                        CARD_INTERACTIVE_CLASS,
-                        "group flex min-w-0 cursor-pointer flex-col gap-3 p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        "group flex h-full min-w-0 cursor-pointer flex-col gap-4 rounded-2xl p-4 text-left shadow-none transition-colors hover:border-primary/35 hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       )}
                     >
-                      <div className="flex w-full min-w-0 items-center gap-3">
-                        <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", tone.iconToneClass)}>
+                      <div className="flex min-h-16 w-full min-w-0 items-start gap-3">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/65 text-primary">
                           <Icon className="size-5" strokeWidth={1.8} aria-hidden="true" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-display text-base leading-snug font-extrabold text-pretty wrap-anywhere text-foreground">{subject.name}</h3>
+                          <h3 className="font-display text-[17px] leading-snug font-extrabold text-pretty wrap-anywhere text-foreground">{subject.name}</h3>
                           <p className="mt-1 text-sm font-medium text-muted-foreground">{chapterLabel}</p>
                         </div>
-                        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true" />
+                        <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true" />
                       </div>
                       {subject.hasMastery && (
-                        <div className="flex items-center gap-2.5 border-t border-border/40 pt-3">
+                        <div className="mt-auto flex items-center gap-2.5">
                           <Progress value={subject.avgMastery} label={`${subject.name} mastery`} className="h-1 flex-1" indicatorClassName={tone.barClass} />
-                          <span className={cn("shrink-0 text-xs font-bold tabular-nums", tone.textClass)}>{subject.avgMastery}%</span>
+                          <span className={cn("shrink-0 text-xs font-bold tabular-nums", tone.textClass)}>{subject.avgMastery}% mastery</span>
                         </div>
                       )}
                     </button>
