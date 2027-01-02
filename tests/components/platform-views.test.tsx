@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactElement } from "react"
@@ -722,6 +722,17 @@ describe("Platform Interactive UI Views", () => {
     expect(
       screen.getAllByRole("button", { name: /exit fullscreen/i }).length
     ).toBeGreaterThanOrEqual(1)
+    await user.click(screen.getAllByRole("button", { name: /exit fullscreen/i })[0])
+    await user.click(screen.getByRole("button", { name: /Opt 1A/ }))
+    await user.click(screen.getByRole("button", { name: /^submit$/i }))
+    const confirmation = screen.getByRole("dialog", { name: "Submit your exam?" })
+    expect(within(confirmation).getByRole("progressbar", { name: "Questions answered" })).toHaveAttribute("aria-valuenow", "50")
+    expect(within(confirmation).getByText(/cannot change your answers/)).toBeInTheDocument()
+    await user.click(within(confirmation).getByRole("button", { name: "Review Unanswered" }))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.getByText("Second question also visible with zero pagination?")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /^show all$/i }))
+    expect(screen.getByRole("button", { name: /Opt 1A/ })).toHaveAttribute("aria-pressed", "true")
   })
 
   it("ExamRoomClient shows locked Pre-Exam YouTube Classroom when required video is unwatched and allows starting once unlocked", async () => {

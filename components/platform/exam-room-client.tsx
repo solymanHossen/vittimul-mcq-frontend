@@ -2377,51 +2377,36 @@ export function ExamRoomClient({
       </div>
 
       {/* Unanswered Questions Confirmation Dialog */}
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="rounded-lg border border-border bg-surface-elevated p-5 sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-display text-lg font-extrabold">
-              Submit exam with unanswered questions?
+      <Dialog open={confirmOpen} onOpenChange={open => { if (!submitting) setConfirmOpen(open) }}>
+        <DialogContent showCloseButton={!submitting} className="gap-5 rounded-2xl border-border bg-surface-elevated p-5 sm:max-w-md sm:p-6">
+          <DialogHeader className="gap-2">
+            <DialogTitle className="font-display text-xl leading-snug font-extrabold tracking-tight sm:text-2xl">
+              Submit your exam?
             </DialogTitle>
-            <DialogDescription className="text-sm font-medium">
-              You answered {answeredCount} of {questions.length} questions (
-              {unansweredCount} remaining). Submitting locks your answers for
-              immediate grading.
+            <DialogDescription className="text-sm leading-relaxed">
+              Unanswered questions will be skipped. You cannot change your answers after submitting.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-2 gap-2.5 py-1.5 text-center">
-            <div className="rounded-md border border-success/25 bg-success-subtle p-3">
-              <p className="text-xl font-extrabold text-success tabular-nums">
-                {answeredCount}
-              </p>
-              <p className="text-xs font-bold text-success">Answered</p>
-            </div>
-            <div className="rounded-md border border-warning/25 bg-warning-subtle p-3">
-              <p className="text-xl font-extrabold text-warning tabular-nums">
-                {unansweredCount}
-              </p>
-              <p className="text-xs font-bold text-warning">Unanswered</p>
-            </div>
+          <div className="rounded-xl bg-muted/40 p-4">
+            <dl className="grid grid-cols-2 gap-4">
+              <div>
+                <dt className="text-sm font-semibold text-muted-foreground">Answered</dt>
+                <dd className="mt-1 text-3xl leading-tight font-extrabold tracking-tight text-foreground tabular-nums">{answeredCount}</dd>
+              </div>
+              <div className="border-l border-border pl-4">
+                <dt className="text-sm font-semibold text-muted-foreground">Unanswered</dt>
+                <dd className="mt-1 text-3xl leading-tight font-extrabold tracking-tight text-warning tabular-nums">{unansweredCount}</dd>
+              </div>
+            </dl>
+            <Progress value={questions.length > 0 ? (answeredCount / questions.length) * 100 : 0} label="Questions answered" className="mt-4 h-1.5 bg-border/60" />
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-10 rounded-md px-4 text-sm font-bold"
-              onClick={jumpToFirstUnanswered}
-            >
+          <DialogFooter className="grid grid-cols-1 gap-2 border-t-0 bg-transparent p-0 sm:grid-cols-2">
+            <Button type="button" variant="outline" disabled={submitting} className="min-h-12 w-full rounded-xl px-4 text-sm font-bold" onClick={jumpToFirstUnanswered}>
               Review Unanswered
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-10 rounded-md px-4 text-sm font-extrabold"
-              disabled={submitting}
-              onClick={() => void performSubmit("SUBMITTED")}
-            >
+            <Button type="button" disabled={submitting} onClick={() => void performSubmit("SUBMITTED")} className="min-h-12 w-full rounded-xl px-4 text-sm font-extrabold">
               {submitting && <Spinner data-icon="inline-start" />}
               {submitting ? "Submitting..." : "Confirm & Submit"}
             </Button>
