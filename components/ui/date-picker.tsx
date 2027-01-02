@@ -83,7 +83,7 @@ export function DatePicker({
   id,
   value,
   onChange,
-  placeholder = "তারিখ বাছুন",
+  placeholder = "Pick a date",
   disabled = false,
   clearable = true,
   className,

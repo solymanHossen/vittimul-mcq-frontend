@@ -1194,7 +1194,7 @@ export function DashboardHubClient() {
       {/* Personal Preparation Queue (shown when the student has active saved items) */}
       {activePreparationItems.length > 0 && (
         <section
-          aria-label="আমার প্রস্তুতি থেকে পরবর্তী কাজ"
+          aria-label="Upcoming items from My Preparation"
           className={cn(
             CARD_SURFACE_CLASS,
             "flex flex-col gap-3 p-4 sm:p-5"
@@ -1206,17 +1206,17 @@ export function DashboardHubClient() {
                 <ClipboardList className="size-4" aria-hidden="true" />
               </span>
               <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
-                আমার প্রস্তুতি
+                My Preparation
               </h2>
               <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-bold text-muted-foreground tabular-nums">
-                {totalPreparationActive} বাকি
+                {totalPreparationActive} left
               </span>
             </div>
             <Link
               href="/preparation"
               className="inline-flex items-center gap-1 text-xs font-bold text-accent-text underline-offset-4 hover:underline sm:text-sm"
             >
-              সব দেখুন
+              View all
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -1225,17 +1225,17 @@ export function DashboardHubClient() {
             {activePreparationItems.slice(0, 3).map((item: PreparationItem) => {
               const liveHint =
                 item.kind === "EXAM" && item.live?.inProgressAttemptId
-                  ? "চলমান পরীক্ষা"
+                  ? "In progress"
                   : item.kind === "EXAM" && (item.live?.attemptCount ?? 0) > 0
-                    ? `${item.live!.attemptCount} বার দেওয়া হয়েছে`
+                    ? `Taken ${item.live!.attemptCount}×`
                     : item.kind === "REVIEW" &&
                         typeof item.live?.dueCards === "number"
-                      ? `${item.live.dueCards} বাকি · ${item.live.newCards ?? 0} নতুন`
+                      ? `${item.live.dueCards} due · ${item.live.newCards ?? 0} new`
                       : item.kind === "MISTAKES" &&
                           typeof item.live?.mistakeCount === "number"
-                        ? `${item.live.mistakeCount} ভুল প্রশ্ন`
+                        ? `${item.live.mistakeCount} mistakes`
                         : typeof item.live?.masteryPercent === "number"
-                          ? `${item.live.masteryPercent}% দক্ষতা`
+                          ? `${item.live.masteryPercent}% mastery`
                           : item.subtitle ?? ""
 
               const isPracticeAction =
@@ -1286,7 +1286,7 @@ export function DashboardHubClient() {
                       }
                       className="h-8 shrink-0 rounded-lg px-2.5 text-xs font-bold"
                     >
-                      {isLaunching ? "..." : "শুরু"}
+                      {isLaunching ? "..." : "Start"}
                     </Button>
                   ) : (
                     <Button
@@ -1295,7 +1295,7 @@ export function DashboardHubClient() {
                       variant="outline"
                       className="h-8 shrink-0 rounded-lg px-2.5 text-xs font-bold"
                     >
-                      <Link href={item.href}>খুলুন</Link>
+                      <Link href={item.href}>Open</Link>
                     </Button>
                   )}
                 </div>

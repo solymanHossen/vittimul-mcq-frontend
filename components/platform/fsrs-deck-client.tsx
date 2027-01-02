@@ -707,13 +707,13 @@ export function FsrsDeckClient({
       void queryClient.invalidateQueries({
         queryKey: queryKeys.workspaceSummary(true),
       })
-      toast.success("আমার প্রস্তুতিতে যোগ করা হয়েছে")
+      toast.success("Added to My Preparation")
     },
     onError: (error) => {
       toast.error(
         error instanceof ApiError
           ? error.message
-          : "যোগ করা যায়নি। আবার চেষ্টা করুন।"
+          : "Could not add. Please try again."
       )
     },
   })
@@ -1247,8 +1247,8 @@ export function FsrsDeckClient({
                                         kind: "REVIEW",
                                         deckId: deck.id,
                                       })
-                                        ? "প্রস্তুতিতে আছে"
-                                        : "আমার প্রস্তুতিতে রাখুন"}
+                                        ? "In My Preparation"
+                                        : "Add to My Preparation"}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       onClick={() =>

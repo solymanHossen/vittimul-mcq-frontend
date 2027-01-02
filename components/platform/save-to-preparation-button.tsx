@@ -56,13 +56,13 @@ export function SaveToPreparationButton({
           queryKey: queryKeys.workspaceSummary(true),
         })
       }
-      toast.success("আমার প্রস্তুতিতে যোগ করা হয়েছে")
+      toast.success("Added to My Preparation")
     },
     onError: (error) =>
       toast.error(
         error instanceof ApiError
           ? error.message
-          : "যোগ করা যায়নি। আবার চেষ্টা করুন।"
+          : "Could not add. Please try again."
       ),
   })
 
@@ -80,20 +80,20 @@ export function SaveToPreparationButton({
           queryKey: queryKeys.workspaceSummary(true),
         })
       }
-      toast.success("আমার প্রস্তুতি থেকে সরানো হয়েছে")
+      toast.success("Removed from My Preparation")
     },
     onError: (error) =>
       toast.error(
         error instanceof ApiError
           ? error.message
-          : "সরানো যায়নি। আবার চেষ্টা করুন।"
+          : "Could not remove. Please try again."
       ),
   })
 
   const busy = save.isPending || remove.isPending
   const label = saved
-    ? `${title} প্রস্তুতিতে যোগ করা হয়েছে`
-    : `${title} আমার প্রস্তুতিতে রাখুন`
+    ? `${title} saved to My Preparation`
+    : `Save ${title} to My Preparation`
 
   const handleToggle = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault()
@@ -113,7 +113,7 @@ export function SaveToPreparationButton({
       size={showLabel ? "sm" : "icon-sm"}
       aria-label={label}
       aria-pressed={saved}
-      title={saved ? `${label} — সরাতে ক্লিক করুন` : label}
+      title={saved ? `${label} — click to remove` : label}
       disabled={busy}
       onClick={handleToggle}
       className={cn(
@@ -139,7 +139,7 @@ export function SaveToPreparationButton({
         />
       )}
       {showLabel && (
-        <span>{saved ? "প্রস্তুতিতে আছে" : "প্রস্তুতিতে রাখুন"}</span>
+        <span>{saved ? "In Preparation" : "Add to Preparation"}</span>
       )}
     </Button>
   )

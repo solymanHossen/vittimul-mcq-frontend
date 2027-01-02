@@ -141,7 +141,7 @@ interface ShellSummaryResponse {
 
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
-  "/preparation": "আমার প্রস্তুতি",
+  "/preparation": "My Preparation",
   "/quest": "Subject Quest",
   "/study-materials": "Study Materials",
   "/exams/routine": "Exam routine",
@@ -596,7 +596,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
         { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
         {
           href: "/preparation",
-          label: "আমার প্রস্তুতি",
+          label: "My Preparation",
           icon: ClipboardList,
           badgeCount: activePreparationCount,
           badgeTone: "accent",

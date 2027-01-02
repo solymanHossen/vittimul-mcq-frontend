@@ -126,15 +126,15 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
     expect(
       screen.getByText("সংবিধান রিভিশন দিয়ে পরীক্ষা দেব")
     ).toBeInTheDocument()
-    expect(screen.getByText("উপলব্ধ নয়")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /আবার দিন/i })).toHaveAttribute(
+    expect(screen.getByText("Unavailable")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /Retake/i })).toHaveAttribute(
       "href",
       "/exams/exam_bcs_47_live"
     )
 
     // Smart ready-to-complete nudge marks completed via PATCH
     await user.click(
-      screen.getByRole("button", { name: /কাজটি হয়েছে — সম্পন্ন মার্ক করুন/i })
+      screen.getByRole("button", { name: /Ready — mark as completed/i })
     )
     await waitFor(() => {
       expect(
@@ -147,7 +147,7 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
     })
 
     // Unavailable item exposes direct remove button
-    await user.click(screen.getByRole("button", { name: "তালিকা থেকে সরান" }))
+    await user.click(screen.getByRole("button", { name: "Remove from list" }))
     await waitFor(() => {
       expect(
         fetchSpy.mock.calls.some(
@@ -159,7 +159,7 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
     })
 
     expect(
-      screen.queryByRole("button", { name: "সম্পন্নগুলো সরান" })
+      screen.queryByRole("button", { name: /Clear completed/i })
     ).not.toBeInTheDocument()
   })
 
@@ -192,7 +192,7 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
     )
 
     const btn = await screen.findByRole("button", {
-      name: "47th BCS প্রস্তুতিতে যোগ করা হয়েছে",
+      name: "47th BCS saved to My Preparation",
     })
     expect(btn).toHaveAttribute("aria-pressed", "true")
 
@@ -287,18 +287,18 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
 
     expect(await screen.findByText("BCS Preliminary Mock")).toBeInTheDocument()
 
-    // Open clean Filter Popover and select পড়ব (STUDY)
-    await user.click(screen.getByRole("button", { name: /ফিল্টার/i }))
-    await user.click(screen.getByRole("radio", { name: /পড়ব/i }))
+    // Open clean Filter Popover and select Study (STUDY)
+    await user.click(screen.getByRole("button", { name: /Filters/i }))
+    await user.click(screen.getByRole("radio", { name: /Study/i }))
 
     expect(
-      await screen.findByText("“পড়ব” তালিকায় কোনো কাজ নেই")
+      await screen.findByText('No "Study" tasks found')
     ).toBeInTheDocument()
     expect(
-      screen.getByRole("button", { name: /পড়ব যোগ করুন/i })
+      screen.getByRole("button", { name: /Add Study/i })
     ).toBeInTheDocument()
     expect(
-      screen.getByRole("button", { name: /সব মুছুন/i })
+      screen.getByRole("button", { name: /Clear all/i })
     ).toBeInTheDocument()
   })
 
@@ -361,13 +361,13 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
       await screen.findByText("Clauses, Conditionals & Prepositions")
     ).toBeInTheDocument()
     expect(screen.getByText("English Grammar & Usage")).toBeInTheDocument()
-    expect(screen.getByRole("progressbar", { name: "দক্ষতা 41%" })).toHaveAttribute(
+    expect(screen.getByRole("progressbar", { name: "Mastery 41%" })).toHaveAttribute(
       "aria-valuenow",
       "41"
     )
-    expect(screen.getByText("1/1 ভিডিও")).toBeInTheDocument()
+    expect(screen.getByText("1/1 videos")).toBeInTheDocument()
     expect(
-      screen.getByRole("button", { name: /কাজটি হয়েছে — সম্পন্ন মার্ক করুন/i })
+      screen.getByRole("button", { name: /Ready — mark as completed/i })
     ).toBeInTheDocument()
   })
 
@@ -429,17 +429,17 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
 
       expect(await screen.findByText("Mobile Compact Item")).toBeInTheDocument()
       expect(
-        screen.getByRole("button", { name: "নতুন প্রস্তুতি যোগ করুন" })
+        screen.getByRole("button", { name: "Add to Preparation" })
       ).toBeInTheDocument()
 
-      await user.click(screen.getByRole("button", { name: /ফিল্টার/i }))
+      await user.click(screen.getByRole("button", { name: /Filters/i }))
 
-      expect(await screen.findByText("খুঁজুন ও ফিল্টার")).toBeInTheDocument()
+      expect(await screen.findByText("Search & Filters")).toBeInTheDocument()
       expect(
-        screen.getByPlaceholderText("বিষয়, পরীক্ষা বা নোট খুঁজুন…")
+        screen.getByPlaceholderText("Search topics, exams, or notes…")
       ).toBeInTheDocument()
-      expect(screen.getByText("মোট অগ্রগতি")).toBeInTheDocument()
-      expect(screen.getByRole("radio", { name: /পড়ব/i })).toBeInTheDocument()
+      expect(screen.getByText("Overall Progress")).toBeInTheDocument()
+      expect(screen.getByRole("radio", { name: /Study/i })).toBeInTheDocument()
     } finally {
       Object.defineProperty(window, "innerWidth", {
         writable: true,

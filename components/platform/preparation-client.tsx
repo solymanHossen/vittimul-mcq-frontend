@@ -143,38 +143,38 @@ import { AddPreparationDialog } from "@/components/platform/preparation-dialog"
 
 export const PREPARATION_KINDS = {
   STUDY: {
-    label: "পড়ব",
-    action: "পড়ুন",
+    label: "Study",
+    action: "Study",
     icon: BookOpen,
     tone: "accent" as const,
   },
   EXAM: {
-    label: "পরীক্ষা",
-    action: "পরীক্ষা দিন",
+    label: "Exam",
+    action: "Start Exam",
     icon: ClipboardList,
     tone: "primary" as const,
   },
   PRACTICE: {
-    label: "অনুশীলন",
-    action: "শুরু করুন",
+    label: "Practice",
+    action: "Start",
     icon: Target,
     tone: "success" as const,
   },
   PAPER: {
-    label: "প্রশ্নব্যাংক",
-    action: "খুলুন",
+    label: "Question Bank",
+    action: "Open",
     icon: Database,
     tone: "warning" as const,
   },
   MISTAKES: {
-    label: "ভুল প্রশ্ন",
-    action: "সংশোধন করুন",
+    label: "Mistakes",
+    action: "Fix Mistakes",
     icon: AlertCircle,
     tone: "destructive" as const,
   },
   REVIEW: {
-    label: "প্রশ্নের সেট",
-    action: "রিভিউ করুন",
+    label: "Review Deck",
+    action: "Review",
     icon: Layers,
     tone: "accent" as const,
   },
@@ -212,7 +212,7 @@ const VALID_STATUSES = new Set(["active", "completed", "all"])
 function errorMessage(error: unknown) {
   return error instanceof Error
     ? error.message
-    : "কাজটি করা যায়নি। আবার চেষ্টা করুন।"
+    : "Action failed. Please try again."
 }
 
 function getLocalDateIso(offsetDays = 0): string {
@@ -231,10 +231,10 @@ function getTargetDateLabel(
   if (!iso) return null
   const todayIso = getLocalDateIso(0)
   const tomorrowIso = getLocalDateIso(1)
-  if (iso === todayIso) return { text: "আজ", variant: "accent" }
-  if (iso === tomorrowIso) return { text: "আগামীকাল", variant: "outline" }
+  if (iso === todayIso) return { text: "Today", variant: "accent" }
+  if (iso === tomorrowIso) return { text: "Tomorrow", variant: "outline" }
   if (!completed && iso < todayIso) {
-    return { text: `মেয়াদোত্তীর্ণ (${iso})`, variant: "warning" }
+    return { text: `Overdue (${iso})`, variant: "warning" }
   }
   return { text: iso, variant: "outline" }
 }
@@ -268,7 +268,7 @@ function getLiveMetrics(item: PreparationItem, nowMs: number): LiveMetricInfo[] 
   if (item.kind === "EXAM") {
     if (live.inProgressAttemptId) {
       metrics.push({
-        text: "চলমান পরীক্ষা",
+        text: "In progress",
         tone: "accent",
         pulse: true,
       })
@@ -278,7 +278,7 @@ function getLiveMetrics(item: PreparationItem, nowMs: number): LiveMetricInfo[] 
         live.bestScoreCenti !== null && live.bestScoreCenti !== undefined
           ? ` · Best ${formatCentiMarks(live.bestScoreCenti)}`
           : live.hasSealedResult
-            ? " · ফলাফল অপেক্ষমাণ"
+            ? " · Result pending"
             : ""
       metrics.push({
         text: `Taken ${live.attemptCount}×${scorePart}`,
@@ -287,14 +287,14 @@ function getLiveMetrics(item: PreparationItem, nowMs: number): LiveMetricInfo[] 
       })
     } else if (typeof live.startsAtMs === "number" && live.startsAtMs > nowMs) {
       metrics.push({
-        text: `শুরু: ${new Date(live.startsAtMs).toLocaleDateString()}`,
+        text: `Starts: ${new Date(live.startsAtMs).toLocaleDateString()}`,
         tone: "warning",
         icon: Calendar,
       })
     }
   } else if (item.kind === "PAPER" && live.isRead) {
     metrics.push({
-      text: "পড়া হয়েছে",
+      text: "Read",
       tone: "success",
       icon: CheckCircle2,
     })
@@ -302,8 +302,8 @@ function getLiveMetrics(item: PreparationItem, nowMs: number): LiveMetricInfo[] 
     metrics.push({
       text:
         live.mistakeCount > 0
-          ? `${live.mistakeCount}টি ভুল প্রশ্ন বাকি`
-          : "কোনো ভুল বাকি নেই",
+          ? `${live.mistakeCount} mistakes left`
+          : "No mistakes left",
       tone: live.mistakeCount > 0 ? "destructive" : "success",
       icon: live.mistakeCount > 0 ? AlertCircle : CheckCircle2,
     })
@@ -470,7 +470,7 @@ export function PreparationClient() {
     mutationFn: (id: string) => api.delete(`/preparation/${id}`),
     onSuccess: async () => {
       await refresh()
-      toast.success("তালিকা থেকে সরানো হয়েছে।")
+      toast.success("Removed from list.")
     },
     onError: (error) => toast.error(errorMessage(error)),
   })
@@ -494,7 +494,7 @@ export function PreparationClient() {
       isCountEditable &&
       (!Number.isInteger(parsedCount) || parsedCount < 1 || parsedCount > 100)
     ) {
-      toast.error("প্রশ্নসংখ্যা ১ থেকে ১০০-এর মধ্যে হতে হবে।")
+      toast.error("Question count must be between 1 and 100.")
       return
     }
     const patch: PreparationUpdateInput = {
@@ -511,7 +511,7 @@ export function PreparationClient() {
     }
     try {
       await update.mutateAsync({ id: editingItem.id, patch })
-      toast.success("প্রস্তুতির তথ্য আপডেট হয়েছে।")
+      toast.success("Preparation item updated.")
       setEditingItem(null)
     } catch {
       // handled by mutation onError
@@ -554,35 +554,35 @@ export function PreparationClient() {
     count?: number
     icon: typeof ClipboardList
   }> = [
-    { value: "ALL", label: "সব ধরন", count: counts?.all, icon: ClipboardList },
-    { value: "STUDY", label: "পড়ব", count: counts?.study, icon: BookOpen },
+    { value: "ALL", label: "All Types", count: counts?.all, icon: ClipboardList },
+    { value: "STUDY", label: "Study", count: counts?.study, icon: BookOpen },
     {
       value: "EXAM",
-      label: "পরীক্ষা",
+      label: "Exam",
       count: counts?.exam,
       icon: ClipboardList,
     },
     {
       value: "PRACTICE",
-      label: "অনুশীলন",
+      label: "Practice",
       count: counts?.practice,
       icon: Target,
     },
     {
       value: "PAPER",
-      label: "প্রশ্নব্যাংক",
+      label: "Question Bank",
       count: counts?.paper,
       icon: Database,
     },
     {
       value: "MISTAKES",
-      label: "ভুল প্রশ্ন",
+      label: "Mistakes",
       count: counts?.mistakes,
       icon: AlertCircle,
     },
     {
       value: "REVIEW",
-      label: "প্রশ্নের সেট",
+      label: "Review Deck",
       count: counts?.review,
       icon: Layers,
     },
@@ -673,11 +673,11 @@ export function PreparationClient() {
 
     const hasResume = item.kind === "EXAM" && Boolean(live?.inProgressAttemptId)
     const primaryCtaLabel = hasResume
-      ? "চালিয়ে যান"
+      ? "Resume"
       : item.kind === "EXAM" && (live?.attemptCount ?? 0) > 0
-        ? "আবার দিন"
+        ? "Retake"
         : item.kind === "REVIEW" && (live?.dueCards ?? 0) > 0
-          ? `রিভিউ (${live!.dueCards})`
+          ? `Review (${live!.dueCards})`
           : details.action
 
     return (
@@ -723,7 +723,7 @@ export function PreparationClient() {
                     className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-extrabold"
                   >
                     <Pin aria-hidden="true" />
-                    ফোকাস
+                    Focus
                   </Badge>
                 )}
 
@@ -743,7 +743,7 @@ export function PreparationClient() {
                     className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-extrabold"
                   >
                     <Check aria-hidden="true" />
-                    সম্পন্ন
+                    Done
                   </Badge>
                 )}
 
@@ -752,7 +752,7 @@ export function PreparationClient() {
                     variant="warning"
                     className="h-5 rounded-full border-transparent px-2 py-0 text-[11px] font-extrabold"
                   >
-                    উপলব্ধ নয়
+                    Unavailable
                   </Badge>
                 )}
               </div>
@@ -772,12 +772,12 @@ export function PreparationClient() {
                         })
                       }
                       className="size-5.5 rounded-full border-[1.75px] border-border bg-surface-elevated shadow-2xs transition-[border-color,background-color,box-shadow] duration-150 hover:border-primary/60 hover:bg-accent/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-checked:shadow-xs [&_[data-slot=checkbox-indicator]>svg]:size-3.5 [&_[data-slot=checkbox-indicator]>svg]:stroke-[2.6]"
-                      aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
+                      aria-label={`${item.completed ? "Mark as remaining" : "Mark as completed"}: ${item.title}`}
                     />
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}
+                  {item.completed ? "Mark as remaining" : "Mark as completed"}
                 </TooltipContent>
               </Tooltip>
 
@@ -789,7 +789,7 @@ export function PreparationClient() {
                       size="icon-sm"
                       disabled={busy}
                       className="size-8 min-h-8! rounded-full text-foreground/70 hover:bg-muted/70 hover:text-foreground"
-                      aria-label={`আরও অপশন: ${item.title}`}
+                      aria-label={`More options: ${item.title}`}
                     >
                       <MoreHorizontal aria-hidden="true" />
                     </Button>
@@ -810,18 +810,18 @@ export function PreparationClient() {
                           <Pin aria-hidden="true" />
                         )}
                         {item.pinned
-                          ? "ফোকাস থেকে সরান"
-                          : "আজকের ফোকাসে পিন করুন"}
+                          ? "Remove from Focus"
+                          : "Pin to Today's Focus"}
                       </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => openEditDialog(item)}>
                         <Pencil aria-hidden="true" />
-                        সম্পাদনা করুন
+                        Edit
                       </DropdownMenuItem>
                       {item.kind === "PAPER" && live?.paperExamId && (
                         <DropdownMenuItem asChild>
                           <Link href={`/exams/${live.paperExamId}`}>
                             <Target aria-hidden="true" />
-                            প্র্যাকটিস এক্সাম দিন
+                            Take Practice Exam
                           </Link>
                         </DropdownMenuItem>
                       )}
@@ -834,7 +834,7 @@ export function PreparationClient() {
                         }
                       >
                         <RotateCcw aria-hidden="true" />
-                        {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন করুন"}
+                        {item.completed ? "Mark as remaining" : "Mark as done"}
                       </DropdownMenuItem>
                     </DropdownMenuGroup>
                     <DropdownMenuSeparator />
@@ -844,7 +844,7 @@ export function PreparationClient() {
                         variant="destructive"
                       >
                         <Trash2 aria-hidden="true" />
-                        তালিকা থেকে সরান
+                        Remove from list
                       </DropdownMenuItem>
                     </DropdownMenuGroup>
                   </DropdownMenuContent>
@@ -904,7 +904,7 @@ export function PreparationClient() {
                         )}
                         aria-hidden="true"
                       />
-                      <span>{live!.masteryPercent}% দক্ষতা</span>
+                      <span>{live!.masteryPercent}% mastery</span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-foreground/80">
@@ -912,7 +912,7 @@ export function PreparationClient() {
                         className="size-3.5 shrink-0 text-primary"
                         aria-hidden="true"
                       />
-                      <span>ভিডিও</span>
+                      <span>Videos</span>
                     </span>
                   )}
 
@@ -937,7 +937,7 @@ export function PreparationClient() {
                         />
                       )}
                       <span>
-                        {live!.videosWatched ?? 0}/{live!.videosTotal} ভিডিও
+                        {live!.videosWatched ?? 0}/{live!.videosTotal} videos
                       </span>
                     </span>
                   )}
@@ -946,7 +946,7 @@ export function PreparationClient() {
                 {hasMastery ? (
                   <Progress
                     value={live!.masteryPercent!}
-                    label={`দক্ষতা ${live!.masteryPercent}%`}
+                    label={`Mastery ${live!.masteryPercent}%`}
                     className="h-1.5 bg-border/65"
                     indicatorClassName={
                       live!.masteryPercent! >= 70 ? "bg-success" : "bg-primary"
@@ -956,7 +956,7 @@ export function PreparationClient() {
                   <Progress
                     value={live!.videosWatched ?? 0}
                     max={live!.videosTotal}
-                    label={`ভিডিও ${live!.videosWatched ?? 0}/${live!.videosTotal}`}
+                    label={`Videos ${live!.videosWatched ?? 0}/${live!.videosTotal}`}
                     className="h-1.5 bg-border/65"
                     indicatorClassName={
                       allVideosWatched ? "bg-success" : "bg-primary"
@@ -988,10 +988,10 @@ export function PreparationClient() {
                     )}
                     <span className="truncate">
                       {reviewRemaining > 0
-                        ? `${reviewDue} বাকি · ${reviewNew} নতুন`
+                        ? `${reviewDue} due · ${reviewNew} new`
                         : reviewTotal > 0
-                          ? "রিভিউ সম্পন্ন"
-                          : "কার্ড নেই"}
+                          ? "Review complete"
+                          : "No cards"}
                     </span>
                   </span>
                   {reviewTotal > 0 && (
@@ -1004,7 +1004,7 @@ export function PreparationClient() {
                   <Progress
                     value={reviewDone}
                     max={reviewTotal}
-                    label={`রিভিউ ${reviewDone}/${reviewTotal}`}
+                    label={`Review ${reviewDone}/${reviewTotal}`}
                     className="h-1.5 bg-border/65"
                     indicatorClassName={
                       reviewAllDone ? "bg-success" : "bg-primary"
@@ -1075,7 +1075,7 @@ export function PreparationClient() {
                     <Check className="size-3 stroke-[2.6]" aria-hidden="true" />
                   </span>
                   <span className="leading-snug">
-                    কাজটি হয়েছে — সম্পন্ন মার্ক করুন
+                    Ready — mark as completed
                   </span>
                 </span>
                 <ArrowRight
@@ -1104,8 +1104,8 @@ export function PreparationClient() {
                   }
                   aria-label={
                     item.pinned
-                      ? `ফোকাস থেকে সরান: ${item.title}`
-                      : `আজকের ফোকাসে পিন করুন: ${item.title}`
+                      ? `Remove from Focus: ${item.title}`
+                      : `Pin to Today's Focus: ${item.title}`
                   }
                   className="size-8 rounded-full border border-border/70 bg-muted/40 p-0 text-foreground/75 hover:border-primary/30 hover:bg-accent/60 hover:text-accent-text aria-pressed:border-primary/35 aria-pressed:bg-accent aria-pressed:text-accent-text data-[state=on]:border-primary/35 data-[state=on]:bg-accent data-[state=on]:text-accent-text"
                 >
@@ -1113,7 +1113,7 @@ export function PreparationClient() {
                 </Toggle>
               </TooltipTrigger>
               <TooltipContent>
-                {item.pinned ? "ফোকাস থেকে সরান" : "আজকের ফোকাসে পিন করুন"}
+                {item.pinned ? "Remove from Focus" : "Pin to Today's Focus"}
               </TooltipContent>
             </Tooltip>
           ) : (
@@ -1124,7 +1124,7 @@ export function PreparationClient() {
                     className="size-4 shrink-0 text-warning"
                     aria-hidden="true"
                   />
-                  পাওয়া যাচ্ছে না
+                  No longer available
                 </>
               ) : (
                 <>
@@ -1132,7 +1132,7 @@ export function PreparationClient() {
                     className="size-4 shrink-0 text-success"
                     aria-hidden="true"
                   />
-                  সম্পন্ন কাজ
+                  Completed
                 </>
               )}
             </span>
@@ -1152,7 +1152,7 @@ export function PreparationClient() {
               ) : (
                 <Trash2 data-icon="inline-start" aria-hidden="true" />
               )}
-              তালিকা থেকে সরান
+              Remove from list
             </Button>
           ) : item.kind === "PRACTICE" || item.kind === "MISTAKES" ? (
             <Button
@@ -1203,7 +1203,7 @@ export function PreparationClient() {
       className="relative size-10 shrink-0 rounded-full border-border/80 bg-surface-elevated p-0 font-extrabold shadow-2xs"
     >
       <SlidersHorizontal className="size-4" aria-hidden="true" />
-      <span className="sr-only">ফিল্টার</span>
+      <span className="sr-only">Filters</span>
       {(isMobile ? mobileActiveFilterCount : activeFacetCount) > 0 && (
         <span
           aria-hidden="true"
@@ -1218,7 +1218,7 @@ export function PreparationClient() {
   const renderFilterFields = (closeOnKindSelect: boolean, switchId: string) => (
     <FieldGroup className="gap-4">
       <Field>
-        <FieldLabel>কাজের ধরন</FieldLabel>
+        <FieldLabel>Task Type</FieldLabel>
         <ToggleGroup
           type="single"
           variant="surface"
@@ -1230,7 +1230,7 @@ export function PreparationClient() {
               if (closeOnKindSelect) setFiltersOpen(false)
             }
           }}
-          aria-label="প্রস্তুতির ধরন"
+          aria-label="Filter by preparation type"
           className="grid w-full grid-cols-2"
         >
           {kindOptions.map((option) => {
@@ -1258,7 +1258,7 @@ export function PreparationClient() {
 
       <Field orientation="horizontal" className="justify-between">
         <FieldLabel htmlFor={switchId} className="flex items-center gap-2">
-          <span>শুধু আজকের ফোকাস</span>
+          <span>Today&apos;s Focus only</span>
           {pinnedCount > 0 && (
             <Badge variant="accent" className="tabular-nums">
               {pinnedCount}
@@ -1276,12 +1276,12 @@ export function PreparationClient() {
 
   return (
     <TooltipProvider>
-      <div lang="bn" className="flex w-full min-w-0 flex-col gap-3.5">
-        <h1 className="sr-only">আমার প্রস্তুতি</h1>
+      <div className="flex w-full min-w-0 flex-col gap-3.5">
+        <h1 className="sr-only">My Preparation</h1>
 
         {/* Unified Single-Line Command Bar Across All Devices */}
         <section
-          aria-label="আমার প্রস্তুতি ফিল্টার"
+          aria-label="My Preparation filters"
           className="flex flex-col gap-2.5"
         >
           <div className="flex items-center justify-between gap-2">
@@ -1292,26 +1292,30 @@ export function PreparationClient() {
                 className="min-w-0 flex-1 md:flex-none"
               >
                 <TabsList
-                  aria-label="প্রস্তুতির অবস্থা"
+                  aria-label="Preparation status"
                   className="h-10 w-full gap-0.5 rounded-full border border-border/70 bg-muted/70 p-0.5 md:w-fit md:gap-1 md:p-1"
                 >
                   <TabsTrigger
                     value="active"
                     className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-8 md:flex-none md:px-4 md:text-[13px]"
                   >
-                    বাকি{counts ? ` ${remainingCount}` : ""}
+                    <span className="sm:hidden">Left</span>
+                    <span className="hidden sm:inline">Remaining</span>
+                    {counts ? ` ${remainingCount}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="completed"
                     className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-8 md:flex-none md:px-4 md:text-[13px]"
                   >
-                    সম্পন্ন{counts ? ` ${counts.completed}` : ""}
+                    <span className="sm:hidden">Done</span>
+                    <span className="hidden sm:inline">Completed</span>
+                    {counts ? ` ${counts.completed}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="all"
                     className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-8 md:flex-none md:px-4 md:text-[13px]"
                   >
-                    সব{counts ? ` ${counts.all}` : ""}
+                    All{counts ? ` ${counts.all}` : ""}
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -1320,7 +1324,7 @@ export function PreparationClient() {
                 <div className="hidden h-10 items-center gap-2.5 rounded-full border border-border/75 bg-surface-elevated px-3.5 text-xs font-extrabold text-foreground shadow-2xs tabular-nums lg:inline-flex">
                   <Progress
                     value={completionPct}
-                    label={`প্রস্তুতির অগ্রগতি ${completionPct}%`}
+                    label={`Preparation progress ${completionPct}%`}
                     className="h-1.5 w-12 bg-border/65"
                     indicatorClassName={
                       remainingCount === 0 ? "bg-success" : "bg-primary"
@@ -1353,15 +1357,15 @@ export function PreparationClient() {
                           syncUrl({ q: "" })
                         }
                       }}
-                      placeholder="বিষয় বা নোট খুঁজুন…"
-                      aria-label="প্রস্তুতির তালিকায় খুঁজুন"
+                      placeholder="Search topics or notes…"
+                      aria-label="Search preparation list"
                       className="text-sm font-bold"
                     />
                     <InputGroupAddon align="inline-end">
                       <InputGroupButton
                         size="icon-xs"
                         className="rounded-full"
-                        aria-label="অনুসন্ধান বন্ধ করুন"
+                        aria-label="Close search"
                         onClick={() => {
                           setSearch("")
                           setSearchOpen(false)
@@ -1379,7 +1383,7 @@ export function PreparationClient() {
                         type="button"
                         variant="outline"
                         size="icon"
-                        aria-label="প্রস্তুতির তালিকায় খুঁজুন"
+                        aria-label="Search preparation list"
                         onClick={() => {
                           setSearchOpen(true)
                           requestAnimationFrame(() =>
@@ -1391,7 +1395,7 @@ export function PreparationClient() {
                         <Search className="size-4" aria-hidden="true" />
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>খুঁজুন</TooltipContent>
+                    <TooltipContent>Search</TooltipContent>
                   </Tooltip>
                 )}
               </div>
@@ -1403,9 +1407,9 @@ export function PreparationClient() {
                   <PopoverTrigger asChild>{filterTriggerButton}</PopoverTrigger>
                   <PopoverContent align="end" className="w-80 rounded-2xl p-4">
                     <PopoverHeader>
-                      <PopoverTitle>প্রস্তুতি ফিল্টার</PopoverTitle>
+                      <PopoverTitle>Preparation Filters</PopoverTitle>
                       <PopoverDescription>
-                        ধরন বা অগ্রাধিকার অনুযায়ী তালিকা দেখুন।
+                        Filter your list by task type or priority.
                       </PopoverDescription>
                     </PopoverHeader>
                     <Separator />
@@ -1427,7 +1431,7 @@ export function PreparationClient() {
                             data-icon="inline-start"
                             aria-hidden="true"
                           />
-                          সব মুছুন
+                          Clear all
                         </Button>
                       </>
                     )}
@@ -1441,13 +1445,13 @@ export function PreparationClient() {
                   <Button
                     type="button"
                     onClick={() => openAddDialog()}
-                    aria-label="নতুন প্রস্তুতি যোগ করুন"
+                    aria-label="Add to Preparation"
                     className="size-10 shrink-0 rounded-full p-0 shadow-sm"
                   >
                     <Plus className="size-4.5 stroke-[2.5]" aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>নতুন প্রস্তুতি যোগ করুন</TooltipContent>
+                <TooltipContent>Add to Preparation</TooltipContent>
               </Tooltip>
             </div>
           </div>
@@ -1456,12 +1460,12 @@ export function PreparationClient() {
             <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
               {kind !== "ALL" && activeKindMeta && (
                 <Badge variant="accent" className="h-7 gap-1 pr-1 pl-2.5 text-xs">
-                  ধরন: {activeKindMeta.label}
+                  Type: {activeKindMeta.label}
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    aria-label="ধরন ফিল্টার মুছুন"
+                    aria-label="Remove type filter"
                     onClick={() => setKind("ALL")}
                     className="size-5 min-h-0! rounded-full"
                   >
@@ -1471,12 +1475,12 @@ export function PreparationClient() {
               )}
               {pinnedOnly && (
                 <Badge variant="accent" className="h-7 gap-1 pr-1 pl-2.5 text-xs">
-                  আজকের ফোকাস
+                  Today&apos;s Focus
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    aria-label="ফোকাস ফিল্টার মুছুন"
+                    aria-label="Remove focus filter"
                     onClick={() => setPinnedOnly(false)}
                     className="size-5 min-h-0! rounded-full"
                   >
@@ -1486,12 +1490,12 @@ export function PreparationClient() {
               )}
               {debouncedSearch && (
                 <Badge variant="accent" className="h-7 gap-1 pr-1 pl-2.5 text-xs">
-                  খুঁজুন: “{debouncedSearch}”
+                  Search: &ldquo;{debouncedSearch}&rdquo;
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    aria-label="অনুসন্ধান ফিল্টার মুছুন"
+                    aria-label="Remove search filter"
                     onClick={() => {
                       setSearch("")
                       syncUrl({ q: "" })
@@ -1510,7 +1514,7 @@ export function PreparationClient() {
                 className="h-7 min-h-0! rounded-full px-2.5 text-xs"
               >
                 <FilterX data-icon="inline-start" aria-hidden="true" />
-                সব মুছুন
+                Clear all
               </Button>
             </div>
           )}
@@ -1529,10 +1533,10 @@ export function PreparationClient() {
               />
               <SheetHeader className="p-0 pr-8">
                 <SheetTitle className="font-display text-base font-extrabold">
-                  খুঁজুন ও ফিল্টার
+                  Search &amp; Filters
                 </SheetTitle>
                 <SheetDescription className="text-xs">
-                  দ্রুত খুঁজুন অথবা কাজের ধরন বাছাই করুন।
+                  Find tasks quickly or filter by type and focus.
                 </SheetDescription>
               </SheetHeader>
 
@@ -1540,15 +1544,15 @@ export function PreparationClient() {
                 <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-muted/45 px-3.5 py-2.5 tabular-nums">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="text-muted-foreground">
-                      মোট অগ্রগতি
+                      Overall Progress
                     </span>
                     <span className="text-foreground">
-                      {counts.completed}/{counts.all} সম্পন্ন · {completionPct}%
+                      {counts.completed}/{counts.all} done · {completionPct}%
                     </span>
                   </div>
                   <Progress
                     value={completionPct}
-                    label={`প্রস্তুতির অগ্রগতি ${completionPct}%`}
+                    label={`Preparation progress ${completionPct}%`}
                     className="h-1.5 bg-border/65"
                     indicatorClassName={
                       remainingCount === 0 ? "bg-success" : "bg-primary"
@@ -1564,8 +1568,8 @@ export function PreparationClient() {
                 <InputGroupInput
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="বিষয়, পরীক্ষা বা নোট খুঁজুন…"
-                  aria-label="প্রস্তুতির তালিকায় খুঁজুন"
+                  placeholder="Search topics, exams, or notes…"
+                  aria-label="Search preparation list"
                   className="text-base font-medium md:text-sm"
                 />
                 {search && (
@@ -1573,7 +1577,7 @@ export function PreparationClient() {
                     <InputGroupButton
                       size="icon-xs"
                       className="size-7 min-h-0! rounded-full"
-                      aria-label="অনুসন্ধান মুছুন"
+                      aria-label="Clear search"
                       onClick={() => {
                         setSearch("")
                         syncUrl({ q: "" })
@@ -1601,7 +1605,7 @@ export function PreparationClient() {
                     className="h-11 flex-1 rounded-full font-bold"
                   >
                     <FilterX data-icon="inline-start" aria-hidden="true" />
-                    সব মুছুন
+                    Clear all
                   </Button>
                 )}
                 <Button
@@ -1609,7 +1613,7 @@ export function PreparationClient() {
                   onClick={() => setFiltersOpen(false)}
                   className="h-11 flex-1 rounded-full font-bold"
                 >
-                  ফলাফল দেখুন
+                  Show Results
                 </Button>
               </div>
             </SheetContent>
@@ -1620,7 +1624,7 @@ export function PreparationClient() {
         {list.isPending && !list.data ? (
           <div
             role="status"
-            aria-label="প্রস্তুতির তালিকা লোড হচ্ছে"
+            aria-label="Loading preparation list"
             className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-3.5"
           >
             {[1, 2, 3, 4].map((id) => (
@@ -1654,7 +1658,7 @@ export function PreparationClient() {
         ) : list.isError ? (
           <Alert variant="destructive">
             <AlertCircle aria-hidden="true" />
-            <AlertTitle>তালিকা লোড করা যায়নি</AlertTitle>
+            <AlertTitle>Could not load preparation list</AlertTitle>
             <AlertDescription>{errorMessage(list.error)}</AlertDescription>
             <AlertAction>
               <Button
@@ -1662,7 +1666,7 @@ export function PreparationClient() {
                 size="sm"
                 onClick={() => void list.refetch()}
               >
-                আবার চেষ্টা করুন
+                Try Again
               </Button>
             </AlertAction>
           </Alert>
@@ -1681,18 +1685,18 @@ export function PreparationClient() {
                   <EmptyTitle>
                     {counts?.all
                       ? activeKindMeta
-                        ? `“${activeKindMeta.label}” তালিকায় কোনো কাজ নেই`
+                        ? `No "${activeKindMeta.label}" tasks found`
                         : status === "active"
-                          ? "সব কাজ সম্পন্ন হয়েছে"
-                          : "এখানে কোনো কাজ নেই"
-                      : "আপনার প্রস্তুতি তালিকা ফাঁকা"}
+                          ? "All tasks completed"
+                          : "No tasks here"
+                      : "Your preparation list is empty"}
                   </EmptyTitle>
                   <EmptyDescription>
                     {counts?.all
                       ? status === "active" && !hasChipFilters
-                        ? "নতুন প্রস্তুতি কাজ যোগ করুন অথবা সম্পন্ন তালিকা দেখুন।"
-                        : "নতুন কাজ যোগ করুন অথবা অন্য ফিল্টার দেখুন।"
-                      : "পড়া, পরীক্ষা বা অনুশীলন যোগ করে আজকের পরিকল্পনা শুরু করুন।"}
+                        ? "Add a new preparation task or view your completed list."
+                        : "Add a new task or adjust your filters."
+                      : "Add study topics, exams, or practice drills to plan your prep."}
                   </EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent>
@@ -1704,8 +1708,8 @@ export function PreparationClient() {
                     >
                       <Plus data-icon="inline-start" aria-hidden="true" />
                       {activeKindMeta
-                        ? `${activeKindMeta.label} যোগ করুন`
-                        : "যোগ করুন"}
+                        ? `Add ${activeKindMeta.label}`
+                        : "Add Task"}
                     </Button>
                     {counts?.all && status === "active" && !hasChipFilters ? (
                       <Button
@@ -1714,7 +1718,7 @@ export function PreparationClient() {
                         onClick={() => setStatus("completed")}
                         className="rounded-full px-5"
                       >
-                        সম্পন্ন কাজ দেখুন ({counts.completed})
+                        View Completed ({counts.completed})
                       </Button>
                     ) : counts?.all && hasFiltersActive ? (
                       <Button
@@ -1724,7 +1728,7 @@ export function PreparationClient() {
                         className="rounded-full px-5"
                       >
                         <FilterX data-icon="inline-start" aria-hidden="true" />
-                        ফিল্টার রিসেট করুন
+                        Reset Filters
                       </Button>
                     ) : null}
                   </div>
@@ -1739,14 +1743,14 @@ export function PreparationClient() {
               list.isFetching && "opacity-60"
             )}
           >
-            <section aria-label="আজকের ফোকাস" className="flex flex-col gap-2.5 md:gap-3.5">
+            <section aria-label="Today's Focus" className="flex flex-col gap-2.5 md:gap-3.5">
               <div className="flex items-center gap-2">
                 <Pin
                   className="size-4 text-accent-text"
                   aria-hidden="true"
                 />
                 <h2 className="font-display text-sm font-extrabold tracking-tight text-foreground md:text-base">
-                  আজকের ফোকাস
+                  Today&apos;s Focus
                 </h2>
                 <Badge
                   variant="accent"
@@ -1760,10 +1764,10 @@ export function PreparationClient() {
               </div>
             </section>
 
-            <section aria-label="বাকি কাজ" className="flex flex-col gap-2.5 md:gap-3.5">
+            <section aria-label="Remaining Tasks" className="flex flex-col gap-2.5 md:gap-3.5">
               <div className="flex items-center gap-2">
                 <h2 className="font-display text-sm font-extrabold tracking-tight text-foreground md:text-base">
-                  বাকি কাজ
+                  Remaining Tasks
                 </h2>
                 <Badge
                   variant="secondary"
@@ -1779,7 +1783,7 @@ export function PreparationClient() {
           </div>
         ) : (
           <section
-            aria-label="আমার প্রস্তুতির তালিকা"
+            aria-label="My Preparation list"
             className={cn(
               "grid grid-cols-1 gap-3 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-3.5",
               list.isFetching && "opacity-60"
@@ -1806,7 +1810,7 @@ export function PreparationClient() {
         >
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>প্রস্তুতি সম্পাদনা করুন</DialogTitle>
+              <DialogTitle>Edit Preparation Item</DialogTitle>
               <DialogDescription>{editingItem?.title}</DialogDescription>
             </DialogHeader>
             <form
@@ -1816,7 +1820,7 @@ export function PreparationClient() {
               <FieldGroup className="gap-4">
                 <Field orientation="horizontal" className="justify-between">
                   <FieldLabel htmlFor="prep-edit-pinned">
-                    আজকের ফোকাসে পিন করুন
+                    Pin to Today&apos;s Focus
                   </FieldLabel>
                   <Switch
                     id="prep-edit-pinned"
@@ -1829,7 +1833,7 @@ export function PreparationClient() {
 
                 <Field>
                   <FieldLabel htmlFor="prep-edit-date">
-                    লক্ষ্য তারিখ (ঐচ্ছিক)
+                    Target Date (optional)
                   </FieldLabel>
                   <div className="flex flex-wrap items-center gap-2">
                     <ToggleGroup
@@ -1844,11 +1848,11 @@ export function PreparationClient() {
                             : ""
                       }
                       onValueChange={(value) => setEditTargetDate(value)}
-                      aria-label="দ্রুত তারিখ বাছুন"
+                      aria-label="Quick date presets"
                     >
-                      <ToggleGroupItem value={todayIso}>আজ</ToggleGroupItem>
+                      <ToggleGroupItem value={todayIso}>Today</ToggleGroupItem>
                       <ToggleGroupItem value={tomorrowIso}>
-                        আগামীকাল
+                        Tomorrow
                       </ToggleGroupItem>
                     </ToggleGroup>
                     {editTargetDate && (
@@ -1858,7 +1862,7 @@ export function PreparationClient() {
                         size="xs"
                         onClick={() => setEditTargetDate("")}
                       >
-                        মুছুন
+                        Clear
                       </Button>
                     )}
                   </div>
@@ -1866,8 +1870,8 @@ export function PreparationClient() {
                     id="prep-edit-date"
                     value={editTargetDate}
                     onChange={setEditTargetDate}
-                    placeholder="তারিখ বাছুন"
-                    aria-label="লক্ষ্য তারিখ"
+                    placeholder="Pick a date"
+                    aria-label="Target date"
                   />
                 </Field>
 
@@ -1876,7 +1880,7 @@ export function PreparationClient() {
                   <div className="grid grid-cols-2 gap-3">
                     <Field>
                       <FieldLabel htmlFor="prep-edit-count">
-                        প্রশ্নসংখ্যা
+                        Questions
                       </FieldLabel>
                       <Input
                         id="prep-edit-count"
@@ -1889,7 +1893,9 @@ export function PreparationClient() {
                     </Field>
                     {editingItem.kind === "PRACTICE" && (
                       <Field>
-                        <FieldLabel htmlFor="prep-edit-diff">কঠিনতা</FieldLabel>
+                        <FieldLabel htmlFor="prep-edit-diff">
+                          Difficulty
+                        </FieldLabel>
                         <Select
                           value={editDifficulty}
                           onValueChange={setEditDifficulty}
@@ -1899,10 +1905,10 @@ export function PreparationClient() {
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>
-                              <SelectItem value="ALL">মিশ্র</SelectItem>
-                              <SelectItem value="1">সহজ</SelectItem>
-                              <SelectItem value="3">মাঝারি</SelectItem>
-                              <SelectItem value="5">কঠিন</SelectItem>
+                              <SelectItem value="ALL">Mixed</SelectItem>
+                              <SelectItem value="1">Easy</SelectItem>
+                              <SelectItem value="3">Medium</SelectItem>
+                              <SelectItem value="5">Hard</SelectItem>
                             </SelectGroup>
                           </SelectContent>
                         </Select>
@@ -1913,14 +1919,14 @@ export function PreparationClient() {
 
                 <Field>
                   <FieldLabel htmlFor="prep-edit-note">
-                    নিজের নোট (ঐচ্ছিক)
+                    Personal Note (optional)
                   </FieldLabel>
                   <Input
                     id="prep-edit-note"
                     maxLength={280}
                     value={editNote}
                     onChange={(e) => setEditNote(e.target.value)}
-                    placeholder="যেমন: অনুচ্ছেদ ১–৪৭ রিভিশন দিতে হবে"
+                    placeholder="e.g. Revise Articles 1–47 before taking exam"
                   />
                 </Field>
               </FieldGroup>
@@ -1932,11 +1938,11 @@ export function PreparationClient() {
                   disabled={update.isPending}
                   onClick={() => setEditingItem(null)}
                 >
-                  বাতিল
+                  Cancel
                 </Button>
                 <Button type="submit" disabled={update.isPending}>
                   {update.isPending && <Spinner data-icon="inline-start" />}
-                  সংরক্ষণ করুন
+                  Save
                 </Button>
               </DialogFooter>
             </form>

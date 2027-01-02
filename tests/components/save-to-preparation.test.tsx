@@ -39,11 +39,11 @@ it("saves and toggles off an exam without opening its parent card and refreshes 
   )
 
   await user.click(
-    screen.getByRole("button", { name: "BCS test আমার প্রস্তুতিতে রাখুন" })
+    screen.getByRole("button", { name: "Save BCS test to My Preparation" })
   )
   await waitFor(() =>
     expect(
-      screen.getByRole("button", { name: "BCS test প্রস্তুতিতে যোগ করা হয়েছে" })
+      screen.getByRole("button", { name: "BCS test saved to My Preparation" })
     ).toHaveAttribute("aria-pressed", "true")
   )
   expect(openCard).not.toHaveBeenCalled()
@@ -58,11 +58,11 @@ it("saves and toggles off an exam without opening its parent card and refreshes 
 
   // Second click toggles off (unsaves) via DELETE /preparation/saved-1
   await user.click(
-    screen.getByRole("button", { name: "BCS test প্রস্তুতিতে যোগ করা হয়েছে" })
+    screen.getByRole("button", { name: "BCS test saved to My Preparation" })
   )
   await waitFor(() =>
     expect(
-      screen.getByRole("button", { name: "BCS test আমার প্রস্তুতিতে রাখুন" })
+      screen.getByRole("button", { name: "Save BCS test to My Preparation" })
     ).toHaveAttribute("aria-pressed", "false")
   )
   expect(openCard).not.toHaveBeenCalled()

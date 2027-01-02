@@ -98,12 +98,12 @@ const KIND_OPTIONS: Array<{
   label: string
   icon: typeof BookOpen
 }> = [
-  { value: "STUDY", label: "পড়ব", icon: BookOpen },
-  { value: "EXAM", label: "পরীক্ষা", icon: ClipboardList },
-  { value: "PRACTICE", label: "অনুশীলন", icon: Target },
-  { value: "PAPER", label: "প্রশ্নব্যাংক", icon: Database },
-  { value: "MISTAKES", label: "ভুল প্রশ্ন", icon: AlertCircle },
-  { value: "REVIEW", label: "প্রশ্নের সেট", icon: Layers },
+  { value: "STUDY", label: "Study", icon: BookOpen },
+  { value: "EXAM", label: "Exam", icon: ClipboardList },
+  { value: "PRACTICE", label: "Practice", icon: Target },
+  { value: "PAPER", label: "Question Bank", icon: Database },
+  { value: "MISTAKES", label: "Mistakes", icon: AlertCircle },
+  { value: "REVIEW", label: "Review Deck", icon: Layers },
 ]
 
 interface PickerPaperItem {
@@ -228,7 +228,7 @@ export function AddPreparationDialog({
           queryKey: queryKeys.workspaceSummary(true),
         }),
       ])
-      toast.success("আমার প্রস্তুতিতে রাখা হয়েছে।")
+      toast.success("Added to My Preparation.")
       setPinned(false)
       setTargetDate("")
       setNote("")
@@ -314,7 +314,7 @@ export function AddPreparationDialog({
             disabled={create.isPending}
           >
             <Pin aria-hidden="true" />
-            ফোকাস
+            Focus
           </Toggle>
           <ToggleGroup
             type="single"
@@ -329,17 +329,17 @@ export function AddPreparationDialog({
             }
             onValueChange={(value) => setTargetDate(value)}
             disabled={create.isPending}
-            aria-label="দ্রুত তারিখ বাছুন"
+            aria-label="Quick date presets"
           >
-            <ToggleGroupItem value={todayIso}>আজ</ToggleGroupItem>
-            <ToggleGroupItem value={tomorrowIso}>আগামীকাল</ToggleGroupItem>
+            <ToggleGroupItem value={todayIso}>Today</ToggleGroupItem>
+            <ToggleGroupItem value={tomorrowIso}>Tomorrow</ToggleGroupItem>
           </ToggleGroup>
         </div>
 
         <CollapsibleTrigger asChild>
           <Button type="button" variant="ghost" size="xs">
             <Calendar data-icon="inline-start" aria-hidden="true" />
-            তারিখ ও নোট
+            Date &amp; Note
             <ChevronDown
               data-icon="inline-end"
               aria-hidden="true"
@@ -356,20 +356,20 @@ export function AddPreparationDialog({
         <FieldGroup className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="prep-add-date" className="sr-only">
-              লক্ষ্য তারিখ
+              Target Date
             </FieldLabel>
             <DatePicker
               id="prep-add-date"
               value={targetDate}
               onChange={setTargetDate}
               disabled={create.isPending}
-              placeholder="তারিখ বাছুন"
-              aria-label="লক্ষ্য তারিখ"
+              placeholder="Pick a date"
+              aria-label="Target date"
             />
           </Field>
           <Field>
             <FieldLabel htmlFor="prep-add-note" className="sr-only">
-              ব্যক্তিগত নোট
+              Personal Note
             </FieldLabel>
             <Input
               id="prep-add-note"
@@ -377,7 +377,7 @@ export function AddPreparationDialog({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               disabled={create.isPending}
-              placeholder="ছোট নোট (ঐচ্ছিক)"
+              placeholder="Short note (optional)"
             />
           </Field>
         </FieldGroup>
@@ -400,7 +400,7 @@ export function AddPreparationDialog({
         <InputGroupAddon align="inline-end">
           <InputGroupButton
             size="icon-xs"
-            aria-label="অনুসন্ধান মুছুন"
+            aria-label="Clear search"
             onClick={() => setSearch("")}
           >
             <X aria-hidden="true" />
@@ -426,9 +426,9 @@ export function AddPreparationDialog({
         showCloseButton={!create.isPending}
       >
         <DialogHeader>
-          <DialogTitle>প্রস্তুতিতে যোগ করুন</DialogTitle>
+          <DialogTitle>Add to Preparation</DialogTitle>
           <DialogDescription>
-            একবার বেছে রাখুন, পরে এখান থেকেই সরাসরি শুরু করুন।
+            Save study topics, exams, or drills now and launch them anytime.
           </DialogDescription>
         </DialogHeader>
 
@@ -444,7 +444,7 @@ export function AddPreparationDialog({
               create.reset()
             }
           }}
-          aria-label="কী যোগ করবেন"
+          aria-label="Select item type"
           className="grid w-full grid-cols-2 sm:grid-cols-3"
         >
           {KIND_OPTIONS.map((option) => {
@@ -466,7 +466,7 @@ export function AddPreparationDialog({
           <Alert variant="destructive">
             <AlertCircle aria-hidden="true" />
             <AlertDescription>
-              {error instanceof Error ? error.message : "তালিকা লোড করা যায়নি।"}
+              {error instanceof Error ? error.message : "Could not load items."}
             </AlertDescription>
             {picker.isError && (
               <AlertAction>
@@ -475,7 +475,7 @@ export function AddPreparationDialog({
                   size="xs"
                   onClick={() => void picker.refetch()}
                 >
-                  আবার চেষ্টা করুন
+                  Try Again
                 </Button>
               </AlertAction>
             )}
@@ -489,7 +489,7 @@ export function AddPreparationDialog({
                 <>
                   <Field>
                     <FieldLabel htmlFor="preparation-mistake-subject">
-                      বিষয় (ঐচ্ছিক)
+                      Subject (optional)
                     </FieldLabel>
                     <Select
                       value={mistakeSubjectId}
@@ -505,7 +505,7 @@ export function AddPreparationDialog({
                       <SelectContent>
                         <SelectGroup>
                           <SelectItem value="ALL">
-                            সব বিষয়ের ভুল প্রশ্ন
+                            Mistakes from all subjects
                           </SelectItem>
                           {(curriculum.data?.subjects ?? []).map((subject) => (
                             <SelectItem key={subject.id} value={subject.id}>
@@ -518,7 +518,7 @@ export function AddPreparationDialog({
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="preparation-count">
-                      প্রশ্নসংখ্যা
+                      Questions
                     </FieldLabel>
                     <Input
                       id="preparation-count"
@@ -536,7 +536,9 @@ export function AddPreparationDialog({
               ) : (
                 <>
                   <Field>
-                    <FieldLabel htmlFor="preparation-subject">বিষয়</FieldLabel>
+                    <FieldLabel htmlFor="preparation-subject">
+                      Subject
+                    </FieldLabel>
                     <Select
                       value={subjectId}
                       onValueChange={(value) => {
@@ -556,8 +558,8 @@ export function AddPreparationDialog({
                         <SelectValue
                           placeholder={
                             curriculum.isPending
-                              ? "লোড হচ্ছে…"
-                              : "বিষয় বেছে নিন"
+                              ? "Loading…"
+                              : "Select a subject"
                           }
                         />
                       </SelectTrigger>
@@ -574,13 +576,13 @@ export function AddPreparationDialog({
                     {curriculum.isSuccess &&
                       !curriculum.data?.subjects.length && (
                         <FieldDescription>
-                          এখন কোনো বিষয় পাওয়া যাচ্ছে না।
+                          No subjects available right now.
                         </FieldDescription>
                       )}
                   </Field>
 
                   <Field>
-                    <FieldLabel htmlFor="preparation-topic">অধ্যায়</FieldLabel>
+                    <FieldLabel htmlFor="preparation-topic">Topic</FieldLabel>
                     <Select
                       value={topicId}
                       onValueChange={setTopicId}
@@ -591,7 +593,7 @@ export function AddPreparationDialog({
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
-                          <SelectItem value="ALL">সব অধ্যায়</SelectItem>
+                          <SelectItem value="ALL">All Topics</SelectItem>
                           {topics.map((topic) => (
                             <SelectItem key={topic.id} value={topic.id}>
                               {topic.name}
@@ -606,7 +608,7 @@ export function AddPreparationDialog({
                     <div className="grid grid-cols-2 gap-3">
                       <Field>
                         <FieldLabel htmlFor="preparation-count">
-                          প্রশ্নসংখ্যা
+                          Questions
                         </FieldLabel>
                         <Input
                           id="preparation-count"
@@ -623,12 +625,12 @@ export function AddPreparationDialog({
                           aria-describedby="preparation-count-help"
                         />
                         <FieldDescription id="preparation-count-help">
-                          প্রতি সেশনে ১–১০০টি প্রশ্ন।
+                          1–100 questions per session.
                         </FieldDescription>
                       </Field>
                       <Field>
                         <FieldLabel htmlFor="preparation-difficulty">
-                          কঠিনতা
+                          Difficulty
                         </FieldLabel>
                         <Select
                           value={difficulty}
@@ -643,10 +645,10 @@ export function AddPreparationDialog({
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>
-                              <SelectItem value="ALL">মিশ্র</SelectItem>
-                              <SelectItem value="1">সহজ</SelectItem>
-                              <SelectItem value="3">মাঝারি</SelectItem>
-                              <SelectItem value="5">কঠিন</SelectItem>
+                              <SelectItem value="ALL">Mixed</SelectItem>
+                              <SelectItem value="1">Easy</SelectItem>
+                              <SelectItem value="3">Medium</SelectItem>
+                              <SelectItem value="5">Hard</SelectItem>
                             </SelectGroup>
                           </SelectContent>
                         </Select>
@@ -674,7 +676,7 @@ export function AddPreparationDialog({
               ) : (
                 <Plus data-icon="inline-start" aria-hidden="true" />
               )}
-              তালিকায় রাখুন
+              Add to List
             </Button>
           </form>
         )}
@@ -682,12 +684,9 @@ export function AddPreparationDialog({
         {kind === "EXAM" && (
           <div className="flex flex-col gap-3">
             {renderPlannerOptions()}
-            {renderSearchField(
-              "পরীক্ষার নাম খুঁজুন",
-              "প্রস্তুতিতে পরীক্ষার নাম খুঁজুন"
-            )}
+            {renderSearchField("Search exams…", "Search exams to add")}
             {exams.isPending ? (
-              <ItemGroup role="status" aria-label="পরীক্ষা লোড হচ্ছে">
+              <ItemGroup role="status" aria-label="Loading exams">
                 {[1, 2, 3].map((idx) => (
                   <Item key={idx} variant="outline" size="sm">
                     <ItemContent>
@@ -703,9 +702,9 @@ export function AddPreparationDialog({
             ) : exams.isSuccess && !exams.data.exams.length ? (
               <Empty className="py-6">
                 <EmptyHeader>
-                  <EmptyTitle>কোনো পরীক্ষা পাওয়া যায়নি</EmptyTitle>
+                  <EmptyTitle>No exams found</EmptyTitle>
                   <EmptyDescription>
-                    অন্য নাম দিয়ে খুঁজে দেখুন।
+                    Try searching with a different keyword.
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -722,15 +721,15 @@ export function AddPreparationDialog({
                           {exam.title}
                         </ItemTitle>
                         <ItemDescription className="tabular-nums">
-                          {exam.questionCount ?? exam.questionIds.length} প্রশ্ন
-                          · {exam.durationMin} মিনিট
+                          {exam.questionCount ?? exam.questionIds.length} Qs ·{" "}
+                          {exam.durationMin} min
                         </ItemDescription>
                       </ItemContent>
                       <ItemActions>
                         {alreadySaved ? (
                           <Badge variant="success">
                             <Check aria-hidden="true" />
-                            রাখা হয়েছে
+                            Saved
                           </Badge>
                         ) : (
                           <Button
@@ -745,7 +744,7 @@ export function AddPreparationDialog({
                                 ...plannerMeta,
                               })
                             }
-                            aria-label={`যোগ করুন: ${exam.title}`}
+                            aria-label={`Add: ${exam.title}`}
                           >
                             <Plus aria-hidden="true" />
                           </Button>
@@ -768,11 +767,11 @@ export function AddPreparationDialog({
           <div className="flex flex-col gap-3">
             {renderPlannerOptions()}
             {renderSearchField(
-              "বিগত সালের প্রশ্নপত্র খুঁজুন",
-              "প্রশ্নব্যাংকের প্রশ্নপত্র খুঁজুন"
+              "Search past question papers…",
+              "Search question bank papers"
             )}
             {papers.isPending ? (
-              <ItemGroup role="status" aria-label="প্রশ্নপত্র লোড হচ্ছে">
+              <ItemGroup role="status" aria-label="Loading question papers">
                 {[1, 2, 3].map((idx) => (
                   <Item key={idx} variant="outline" size="sm">
                     <ItemContent>
@@ -788,9 +787,9 @@ export function AddPreparationDialog({
             ) : papers.isSuccess && !papers.data.papers.length ? (
               <Empty className="py-6">
                 <EmptyHeader>
-                  <EmptyTitle>কোনো প্রশ্নপত্র পাওয়া যায়নি</EmptyTitle>
+                  <EmptyTitle>No question papers found</EmptyTitle>
                   <EmptyDescription>
-                    অন্য নাম বা সাল দিয়ে খুঁজে দেখুন।
+                    Try another exam title or year.
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -807,7 +806,7 @@ export function AddPreparationDialog({
                           {paper.title}
                         </ItemTitle>
                         <ItemDescription className="tabular-nums">
-                          {paper.folderName} · {paper.questionCount} প্রশ্ন ·{" "}
+                          {paper.folderName} · {paper.questionCount} Qs ·{" "}
                           {paper.year}
                         </ItemDescription>
                       </ItemContent>
@@ -815,7 +814,7 @@ export function AddPreparationDialog({
                         {alreadySaved ? (
                           <Badge variant="success">
                             <Check aria-hidden="true" />
-                            রাখা হয়েছে
+                            Saved
                           </Badge>
                         ) : (
                           <Button
@@ -830,7 +829,7 @@ export function AddPreparationDialog({
                                 ...plannerMeta,
                               })
                             }
-                            aria-label={`যোগ করুন: ${paper.title}`}
+                            aria-label={`Add: ${paper.title}`}
                           >
                             <Plus aria-hidden="true" />
                           </Button>
@@ -853,7 +852,7 @@ export function AddPreparationDialog({
           <div className="flex flex-col gap-3">
             {renderPlannerOptions()}
             {decks.isPending ? (
-              <ItemGroup role="status" aria-label="প্রশ্নের সেট লোড হচ্ছে">
+              <ItemGroup role="status" aria-label="Loading review decks">
                 {[1, 2, 3].map((idx) => (
                   <Item key={idx} variant="outline" size="sm">
                     <ItemContent>
@@ -869,9 +868,9 @@ export function AddPreparationDialog({
             ) : decks.isSuccess && !decks.data.decks.length ? (
               <Empty className="py-6">
                 <EmptyHeader>
-                  <EmptyTitle>কোনো প্রশ্নের সেট নেই</EmptyTitle>
+                  <EmptyTitle>No review decks yet</EmptyTitle>
                   <EmptyDescription>
-                    পছন্দের প্রশ্ন দিয়ে আগে একটি সেট তৈরি করুন।
+                    Create a flashcard deck from your saved questions first.
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -892,14 +891,14 @@ export function AddPreparationDialog({
                             {deck.name}
                           </ItemTitle>
                           <ItemDescription className="tabular-nums">
-                            {deck.totalCards}টি কার্ড
+                            {deck.totalCards} cards
                           </ItemDescription>
                         </ItemContent>
                         <ItemActions>
                           {alreadySaved ? (
                             <Badge variant="success">
                               <Check aria-hidden="true" />
-                              রাখা হয়েছে
+                              Saved
                             </Badge>
                           ) : (
                             <Button
@@ -914,7 +913,7 @@ export function AddPreparationDialog({
                                   ...plannerMeta,
                                 })
                               }
-                              aria-label={`যোগ করুন: ${deck.name}`}
+                              aria-label={`Add: ${deck.name}`}
                             >
                               <Plus aria-hidden="true" />
                             </Button>
@@ -928,7 +927,7 @@ export function AddPreparationDialog({
             )}
             <Button asChild variant="outline" className="w-full">
               <Link href="/practice">
-                প্রশ্নের সেট তৈরি বা সাজান
+                Create or Manage Review Decks
                 <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
               </Link>
             </Button>
