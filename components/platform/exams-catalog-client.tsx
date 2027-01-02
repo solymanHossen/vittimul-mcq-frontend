@@ -34,7 +34,6 @@ import {
   FilterToolbar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
-import { Progress } from "@/components/ui/progress"
 import {
   Select,
   SelectContent,
@@ -85,8 +84,21 @@ const EXAM_SCHEDULE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Dhaka",
 })
 
+const EXAM_SHORT_DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: "Asia/Dhaka",
+})
+
 function formatExamSchedule(ms: number): string {
   return `${EXAM_SCHEDULE_FORMATTER.format(new Date(ms))} BST`
+}
+
+function formatCompactSchedule(ms: number): string {
+  return `${EXAM_SHORT_DATE_FORMATTER.format(new Date(ms))} BST`
 }
 
 export function ExamsCatalogClient({
@@ -405,18 +417,6 @@ export function ExamsCatalogClient({
                   typeof ua?.bestScoreCenti === "number"
                 const maxMarksCenti =
                   questionTotal * exam.marksPerCorrectCenti
-                const scorePct =
-                  isScoredSubmitted && maxMarksCenti > 0
-                    ? Math.max(
-                        0,
-                        Math.min(
-                          100,
-                          Math.round(
-                            (ua!.bestScoreCenti! / maxMarksCenti) * 100
-                          )
-                        )
-                      )
-                    : 0
                 const resultHref = ua?.latestAttemptId
                   ? `/exams/${exam.id}?attemptId=${ua.latestAttemptId}`
                   : `/exams/${exam.id}?view=result`
@@ -425,9 +425,8 @@ export function ExamsCatalogClient({
                   <article
                     key={exam.id}
                     className={cn(
-                      "@container/exam-card flex min-w-0 flex-col gap-3.5 rounded-2xl border border-border bg-card p-4 transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-xs motion-reduce:transition-none",
-                      hasInProgress && "border-primary/45",
-                      hasSubmitted && !hasInProgress && "border-success/30"
+                      "@container/exam-card flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-4 transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-xs motion-reduce:transition-none",
+                      hasInProgress && "border-primary/45"
                     )}
                   >
                     <div className="flex flex-col gap-2.5">
@@ -573,23 +572,19 @@ export function ExamsCatalogClient({
                       </div>
                     </div>
 
-                    {/* User's Attempt Record Panel (In Progress / Sealed Submission / Scored Result) */}
+                    {/* Minimal, Eye-Comfort Attempt Strip (Single Calm Line) */}
                     {hasInProgress ? (
-                      <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-accent/65 px-3 py-2.5 text-xs font-extrabold text-accent-text tabular-nums">
+                      <div className="flex items-center justify-between gap-2 rounded-lg bg-accent/55 px-2.5 py-1.5 text-xs font-bold text-accent-text tabular-nums">
                         <span className="inline-flex items-center gap-1.5">
-                          <span
+                          <Timer
+                            className="size-3.5 shrink-0 text-primary"
                             aria-hidden="true"
-                            className="size-2 shrink-0 rounded-full bg-primary"
                           />
-                          Exam in progress
+                          In progress
                         </span>
                         {ua?.inProgressExpiresAtMs &&
                           ua.inProgressExpiresAtMs > nowMs && (
-                            <span className="inline-flex items-center gap-1 text-foreground">
-                              <Timer
-                                className="size-3.5 shrink-0 text-primary"
-                                aria-hidden="true"
-                              />
+                            <span className="text-foreground/85">
                               {formatResultCountdown(
                                 ua.inProgressExpiresAtMs - nowMs
                               )}{" "}
@@ -598,106 +593,87 @@ export function ExamsCatalogClient({
                           )}
                       </div>
                     ) : isSealedSubmitted ? (
-                      <div className="flex flex-col gap-1 rounded-xl border border-success/30 bg-success-subtle/50 px-3 py-2.5 text-xs tabular-nums">
-                        <div className="flex items-center justify-between gap-2 font-extrabold text-success">
-                          <span className="inline-flex items-center gap-1.5">
-                            <CheckCircle2
-                              className="size-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            Attempt submitted
+                      <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/45 px-2.5 py-1.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                        <span className="inline-flex min-w-0 items-center gap-1.5">
+                          <Lock
+                            className="size-3.5 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            {exam.endsAtMs
+                              ? `Result · ${formatCompactSchedule(exam.endsAtMs)}`
+                              : "Result pending"}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-foreground/80">
-                            <Lock
-                              className="size-3 shrink-0"
-                              aria-hidden="true"
-                            />
-                            Result pending
-                          </span>
-                        </div>
-                        {exam.endsAtMs && (
-                          <p className="text-[11.5px] font-bold text-foreground/75">
-                            Publishes {formatExamSchedule(exam.endsAtMs)}
-                          </p>
-                        )}
+                        </span>
                       </div>
                     ) : isScoredSubmitted ? (
-                      <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/45 px-3 py-2.5 tabular-nums">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
-                          <span className="inline-flex items-center gap-1.5 text-foreground">
-                            <Trophy
-                              className={cn(
-                                "size-3.5 shrink-0",
-                                ua!.passedCutoff === true || scorePct >= 70
-                                  ? "text-success"
-                                  : "text-primary"
-                              )}
-                              aria-hidden="true"
-                            />
-                            <span>
-                              {ua!.attemptCount > 1 ? "Best" : "Score"}{" "}
-                              {formatCentiMarks(ua!.bestScoreCenti!)}
-                              {maxMarksCenti > 0 && (
-                                <span className="font-bold text-muted-foreground">
-                                  /{formatCentiMarks(maxMarksCenti)}
-                                </span>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/45 px-2.5 py-1.5 text-xs tabular-nums">
+                            <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-foreground">
+                              <Trophy
+                                className={cn(
+                                  "size-3.5 shrink-0",
+                                  ua!.passedCutoff === true
+                                    ? "text-success"
+                                    : "text-primary"
+                                )}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">
+                                {formatCentiMarks(ua!.bestScoreCenti!)}
+                                {maxMarksCenti > 0 && (
+                                  <span className="font-semibold text-muted-foreground">
+                                    /{formatCentiMarks(maxMarksCenti)}
+                                  </span>
+                                )}
+                              </span>
+                              {typeof ua!.bestAccuracyPct === "number" && (
+                                <>
+                                  <span
+                                    aria-hidden="true"
+                                    className="text-muted-foreground/50"
+                                  >
+                                    ·
+                                  </span>
+                                  <span className="font-bold text-muted-foreground">
+                                    {ua!.bestAccuracyPct}%
+                                  </span>
+                                </>
                               )}
                             </span>
-                          </span>
 
-                          <span className="inline-flex items-center gap-1.5">
-                            {typeof ua!.bestAccuracyPct === "number" && (
+                            {ua!.passedCutoff !== null ? (
                               <span
                                 className={cn(
-                                  ua!.bestAccuracyPct >= 70
+                                  "shrink-0 text-[11px] font-bold",
+                                  ua!.passedCutoff
                                     ? "text-success"
-                                    : "text-accent-text"
+                                    : "text-warning"
                                 )}
                               >
-                                {ua!.bestAccuracyPct}% accuracy
+                                {ua!.passedCutoff ? "Passed" : "Below cutoff"}
+                              </span>
+                            ) : (
+                              <span className="shrink-0 text-[11px] font-semibold text-muted-foreground">
+                                {ua!.totalCorrect ?? 0}✓ · {ua!.totalWrong ?? 0}✗
                               </span>
                             )}
-                            {ua!.passedCutoff !== null && (
-                              <Badge
-                                variant={
-                                  ua!.passedCutoff ? "success" : "warning"
-                                }
-                                className="h-4.5 rounded-full border-transparent px-1.5 py-0 text-[10px] font-extrabold"
-                              >
-                                {ua!.passedCutoff ? "Passed" : "Below cutoff"}
-                              </Badge>
-                            )}
-                          </span>
-                        </div>
-
-                        {maxMarksCenti > 0 && (
-                          <Progress
-                            value={scorePct}
-                            label={`Exam score ${scorePct}%`}
-                            className="h-1.5 bg-border/70"
-                            indicatorClassName={
-                              ua!.passedCutoff === true || scorePct >= 70
-                                ? "bg-success"
-                                : "bg-primary"
-                            }
-                          />
-                        )}
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-foreground/75">
-                          <span>
-                            {ua!.totalCorrect ?? 0}✓ · {ua!.totalWrong ?? 0}✗ ·{" "}
-                            {ua!.totalSkipped ?? 0} skipped
-                          </span>
-                          <span>Taken {ua!.attemptCount}×</span>
-                        </div>
-                      </div>
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {ua!.totalCorrect ?? 0} correct ·{" "}
+                          {ua!.totalWrong ?? 0} wrong ·{" "}
+                          {ua!.totalSkipped ?? 0} skipped
+                        </TooltipContent>
+                      </Tooltip>
                     ) : null}
 
                     {/* Clean Borderless Metadata Row + Primary CTA */}
                     <div className="mt-auto flex flex-col gap-3">
                       <dl
                         aria-label="Exam details"
-                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-3 text-[13px] text-muted-foreground tabular-nums"
+                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/75 pt-3 text-[13px] text-muted-foreground tabular-nums"
                       >
                         <div className="flex items-center gap-1.5">
                           <dt>
@@ -749,14 +725,7 @@ export function ExamsCatalogClient({
                         </div>
                       </dl>
 
-                      <div
-                        className={cn(
-                          "grid grid-cols-1 gap-2 [&>*]:min-h-11 [&>*]:w-full [&>*]:min-w-0 [&>*]:rounded-[10px] [&>*]:text-sm [&>*]:font-bold [&>:only-child]:col-span-full",
-                          isScoredSubmitted && !hasInProgress && hasStudyMaterial
-                            ? "@min-[19.5rem]/exam-card:grid-cols-[auto_minmax(0,1fr)_auto]"
-                            : "@min-[19.5rem]/exam-card:grid-cols-[auto_minmax(0,1fr)]"
-                        )}
-                      >
+                      <div className="flex items-center gap-2">
                         {hasStudyMaterial &&
                           (isScoredSubmitted && !hasInProgress ? (
                             <Tooltip>
@@ -765,7 +734,7 @@ export function ExamsCatalogClient({
                                   asChild
                                   variant="outline"
                                   size="sm"
-                                  className="h-11 rounded-xl px-3 text-sm font-bold @min-[19.5rem]/exam-card:w-auto"
+                                  className="h-10 shrink-0 rounded-xl px-3 text-sm font-bold"
                                 >
                                   <Link
                                     href={`/study-materials?examId=${exam.id}`}
@@ -779,7 +748,7 @@ export function ExamsCatalogClient({
                                       data-icon="inline-start"
                                       aria-hidden="true"
                                     />
-                                    <span className="@min-[19.5rem]/exam-card:sr-only">
+                                    <span className="sr-only">
                                       Study Material
                                     </span>
                                     {materialVideoCount > 0 && (
@@ -802,7 +771,7 @@ export function ExamsCatalogClient({
                               asChild
                               variant="outline"
                               size="sm"
-                              className="h-11 rounded-xl px-3 text-sm font-bold"
+                              className="h-10 shrink-0 rounded-xl px-3 text-sm font-bold"
                             >
                               <Link href={`/study-materials?examId=${exam.id}`}>
                                 <BookOpen
@@ -824,7 +793,7 @@ export function ExamsCatalogClient({
                             variant={reminded ? "outline-primary" : "outline"}
                             size="sm"
                             className={cn(
-                              "h-11 flex-1 rounded-xl text-sm font-bold",
+                              "h-10 min-w-0 flex-1 rounded-xl text-sm font-bold",
                               reminded &&
                                 "border-primary/40 bg-accent text-accent-text hover:text-accent-text"
                             )}
@@ -848,7 +817,7 @@ export function ExamsCatalogClient({
                           <Button
                             asChild
                             size="sm"
-                            className="h-11 flex-1 rounded-xl text-sm font-bold"
+                            className="h-10 min-w-0 flex-1 rounded-xl text-sm font-bold"
                           >
                             <Link href={`/exams/${exam.id}`}>
                               Resume Exam
@@ -863,7 +832,7 @@ export function ExamsCatalogClient({
                             asChild
                             variant="outline-primary"
                             size="sm"
-                            className="h-11 flex-1 rounded-xl text-sm font-bold"
+                            className="h-10 min-w-0 flex-1 rounded-xl text-sm font-bold"
                           >
                             <Link href={resultHref}>
                               <Award
@@ -884,7 +853,7 @@ export function ExamsCatalogClient({
                                 asChild
                                 variant="outline"
                                 size="sm"
-                                className="h-11 rounded-xl px-3.5 text-sm font-bold"
+                                className="h-10 shrink-0 rounded-xl px-3.5 text-sm font-bold"
                               >
                                 <Link href={`/exams/${exam.id}`}>
                                   <RotateCcw
@@ -898,7 +867,7 @@ export function ExamsCatalogClient({
                             <Button
                               asChild
                               size="sm"
-                              className="h-11 flex-1 rounded-xl text-sm font-bold"
+                              className="h-10 min-w-0 flex-1 rounded-xl text-sm font-bold"
                             >
                               <Link href={resultHref}>
                                 <Award
@@ -915,16 +884,13 @@ export function ExamsCatalogClient({
                                     asChild
                                     variant="outline"
                                     size="icon"
-                                    className="h-11 w-full rounded-xl @min-[19.5rem]/exam-card:size-11"
+                                    className="size-10 shrink-0 rounded-xl"
                                   >
                                     <Link
                                       href={`/exams/${exam.id}`}
                                       aria-label={`Retake Exam: ${exam.title}`}
                                     >
                                       <RotateCcw aria-hidden="true" />
-                                      <span className="ml-1.5 @min-[19.5rem]/exam-card:sr-only">
-                                        Retake Exam
-                                      </span>
                                     </Link>
                                   </Button>
                                 </TooltipTrigger>
@@ -936,7 +902,7 @@ export function ExamsCatalogClient({
                           <Button
                             asChild
                             size="sm"
-                            className="h-11 flex-1 rounded-xl text-sm font-bold"
+                            className="h-10 min-w-0 flex-1 rounded-xl text-sm font-bold"
                           >
                             <Link href={`/exams/${exam.id}`}>
                               {exam.videoLesson &&

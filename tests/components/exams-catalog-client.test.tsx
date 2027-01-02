@@ -239,25 +239,24 @@ describe("ExamsCatalogClient attempt record states & status filtering", () => {
     )
 
     // 2. In Progress card shows progress state & Resume Exam
-    expect(screen.getByText("Exam in progress")).toBeInTheDocument()
+    expect(screen.getByText("In progress")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /Resume Exam/i })).toHaveAttribute(
       "href",
       "/exams/exam_in_progress"
     )
 
-    // 3. Sealed Submitted card shows submitted status & View Status link (no score leaked)
-    expect(screen.getByText("Attempt submitted")).toBeInTheDocument()
-    expect(screen.getByText("Result pending")).toBeInTheDocument()
+    // 3. Sealed Submitted card shows compact schedule & View Status link (no score leaked)
+    expect(screen.getByText("Submitted")).toBeInTheDocument()
+    expect(screen.getByText(/Result ·/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /View Status/i })).toHaveAttribute(
       "href",
       "/exams/exam_sealed?attemptId=att_sealed_1"
     )
 
-    // 4. Scored card shows score, accuracy, breakdown, View Result, and Retake link
-    expect(screen.getByText(/Best 7\.75/)).toBeInTheDocument()
-    expect(screen.getByText("80% accuracy")).toBeInTheDocument()
+    // 4. Scored card shows compact score, accuracy, Passed status, View Result, and Retake link
+    expect(screen.getByText("7.75")).toBeInTheDocument()
+    expect(screen.getByText("80%")).toBeInTheDocument()
     expect(screen.getByText("Passed")).toBeInTheDocument()
-    expect(screen.getByText("8✓ · 1✗ · 1 skipped")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /View Result/i })).toHaveAttribute(
       "href",
       "/exams/exam_scored?attemptId=att_scored_2"
