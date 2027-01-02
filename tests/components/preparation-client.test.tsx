@@ -39,16 +39,13 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
     mockReplace.mockReset()
   })
 
-  it("renders live progress, note, ready-to-complete nudge, pinning, unavailable remove, and clear completed", async () => {
+  it("renders live progress, note, ready-to-complete nudge, pinning, and unavailable remove", async () => {
     const user = userEvent.setup()
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (input, init) => {
         const url = String(input)
         const method = (init?.method ?? "GET").toUpperCase()
-        if (url.includes("/preparation?scope=completed") && method === "DELETE") {
-          return jsonResponse({ deletedCount: 1 })
-        }
         if (url.includes("/preparation/item-unavail") && method === "DELETE") {
           return jsonResponse({ id: "item-unavail" })
         }
@@ -161,17 +158,9 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
       ).toBe(true)
     })
 
-    // Clear completed triggers DELETE /preparation?scope=completed
-    await user.click(screen.getByRole("button", { name: "সম্পন্নগুলো সরান" }))
-    await waitFor(() => {
-      expect(
-        fetchSpy.mock.calls.some(
-          ([u, init]) =>
-            String(u).includes("/preparation?scope=completed") &&
-            init?.method === "DELETE"
-        )
-      ).toBe(true)
-    })
+    expect(
+      screen.queryByRole("button", { name: "সম্পন্নগুলো সরান" })
+    ).not.toBeInTheDocument()
   })
 
   it("shows persisted saved state and allows 1-click unsave via PreparationSavedProvider", async () => {
@@ -310,6 +299,75 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
     ).toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: /সব মুছুন/i })
+    ).toBeInTheDocument()
+  })
+
+  it("renders STUDY card mastery progressbar, completed video status, and ready-to-complete bar", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      jsonResponse({
+        items: [
+          {
+            id: "study-1",
+            kind: "STUDY",
+            title: "Clauses, Conditionals & Prepositions",
+            subtitle: "English Grammar & Usage",
+            href: "/study-materials?topicId=topic-1",
+            completed: false,
+            pinned: false,
+            targetDateIso: null,
+            note: null,
+            available: true,
+            live: {
+              masteryPercent: 41,
+              videosWatched: 1,
+              videosTotal: 1,
+              readyToComplete: true,
+            },
+            createdAtMs: Date.now(),
+            updatedAtMs: Date.now(),
+            subjectId: "subj-1",
+            topicId: "topic-1",
+          },
+        ],
+        counts: {
+          all: 1,
+          study: 1,
+          exam: 0,
+          practice: 0,
+          review: 0,
+          paper: 0,
+          mistakes: 0,
+          completed: 0,
+          pinned: 0,
+        },
+        pagination: {
+          page: 1,
+          pageSize: 12,
+          total: 1,
+          totalPages: 1,
+          hasPrev: false,
+          hasNext: false,
+        },
+      })
+    )
+
+    render(
+      <QueryClientProvider client={createClient()}>
+        <PreparationClient />
+      </QueryClientProvider>
+    )
+
+    expect(
+      await screen.findByText("Clauses, Conditionals & Prepositions")
+    ).toBeInTheDocument()
+    expect(screen.getByText("English Grammar & Usage")).toBeInTheDocument()
+    expect(screen.getByRole("progressbar", { name: "দক্ষতা 41%" })).toHaveAttribute(
+      "aria-valuenow",
+      "41"
+    )
+    expect(screen.getByText("1/1 ভিডিও সম্পন্ন")).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /কাজটি হয়েছে — সম্পন্ন মার্ক করুন/i })
     ).toBeInTheDocument()
   })
 })

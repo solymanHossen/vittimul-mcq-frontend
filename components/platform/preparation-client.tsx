@@ -99,7 +99,6 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { ItemMedia } from "@/components/ui/item"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import {
   Popover,
@@ -109,6 +108,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { Progress } from "@/components/ui/progress"
 import {
   Select,
   SelectContent,
@@ -171,6 +171,29 @@ export const PREPARATION_KINDS = {
   },
 } as const
 
+const KIND_TONE_STYLES = {
+  accent: {
+    icon: "border-primary/15 bg-accent/85 text-accent-text",
+    label: "text-accent-text",
+  },
+  primary: {
+    icon: "border-primary/20 bg-primary/10 text-primary",
+    label: "text-primary",
+  },
+  success: {
+    icon: "border-success/20 bg-success-subtle/85 text-success",
+    label: "text-success",
+  },
+  warning: {
+    icon: "border-warning/20 bg-warning-subtle/85 text-warning",
+    label: "text-warning",
+  },
+  destructive: {
+    icon: "border-destructive/20 bg-destructive-subtle/85 text-destructive-text",
+    label: "text-destructive-text",
+  },
+} as const
+
 const VALID_KINDS = new Set([
   "ALL",
   "STUDY",
@@ -226,20 +249,25 @@ function formatCleanSubtitle(item: PreparationItem): string | null {
   return raw
 }
 
-type LiveBadgeInfo = {
+type LiveMetricInfo = {
   text: string
-  variant: "secondary" | "accent" | "success" | "warning" | "destructive"
+  tone: "default" | "accent" | "success" | "warning" | "destructive"
   icon?: typeof ClipboardCheck
+  pulse?: boolean
 }
 
-function getLiveBadges(item: PreparationItem, nowMs: number): LiveBadgeInfo[] {
+function getLiveMetrics(item: PreparationItem, nowMs: number): LiveMetricInfo[] {
   const live = item.live
   if (!live) return []
-  const badges: LiveBadgeInfo[] = []
+  const metrics: LiveMetricInfo[] = []
 
   if (item.kind === "EXAM") {
     if (live.inProgressAttemptId) {
-      badges.push({ text: "চলমান পরীক্ষা", variant: "accent" })
+      metrics.push({
+        text: "চলমান পরীক্ষা",
+        tone: "accent",
+        pulse: true,
+      })
     }
     if ((live.attemptCount ?? 0) > 0) {
       const scorePart =
@@ -248,67 +276,44 @@ function getLiveBadges(item: PreparationItem, nowMs: number): LiveBadgeInfo[] {
           : live.hasSealedResult
             ? " · ফলাফল অপেক্ষমাণ"
             : ""
-      badges.push({
+      metrics.push({
         text: `Taken ${live.attemptCount}×${scorePart}`,
-        variant: "secondary",
+        tone: "default",
         icon: ClipboardCheck,
       })
     } else if (typeof live.startsAtMs === "number" && live.startsAtMs > nowMs) {
-      badges.push({
+      metrics.push({
         text: `শুরু: ${new Date(live.startsAtMs).toLocaleDateString()}`,
-        variant: "warning",
+        tone: "warning",
         icon: Calendar,
       })
     }
-  } else if (item.kind === "STUDY") {
-    if (typeof live.masteryPercent === "number") {
-      badges.push({
-        text: `${live.masteryPercent}% দক্ষতা`,
-        variant: live.masteryPercent >= 70 ? "success" : "accent",
-      })
-    }
-    if (typeof live.videosTotal === "number" && live.videosTotal > 0) {
-      badges.push({
-        text: `${live.videosWatched ?? 0}/${live.videosTotal} ভিডিও`,
-        variant:
-          (live.videosWatched ?? 0) >= live.videosTotal
-            ? "success"
-            : "secondary",
-        icon: PlayCircle,
-      })
-    }
-  } else if (item.kind === "PRACTICE") {
-    if (typeof live.masteryPercent === "number") {
-      badges.push({
-        text: `${live.masteryPercent}% দক্ষতা`,
-        variant: live.masteryPercent >= 70 ? "success" : "accent",
-      })
-    }
-  } else if (item.kind === "REVIEW" && typeof live.totalCards === "number") {
-    if ((live.dueCards ?? 0) > 0 || (live.newCards ?? 0) > 0) {
-      badges.push({
-        text: `${live.dueCards ?? 0} বাকি · ${live.newCards ?? 0} নতুন`,
-        variant: "secondary",
-      })
-    } else {
-      badges.push({
-        text: live.totalCards > 0 ? "সব কার্ড রিভিউ সম্পন্ন" : "কার্ড নেই",
-        variant: live.totalCards > 0 ? "success" : "secondary",
-      })
-    }
   } else if (item.kind === "PAPER" && live.isRead) {
-    badges.push({ text: "পড়া হয়েছে", variant: "success", icon: CheckCircle2 })
+    metrics.push({
+      text: "পড়া হয়েছে",
+      tone: "success",
+      icon: CheckCircle2,
+    })
   } else if (item.kind === "MISTAKES" && typeof live.mistakeCount === "number") {
-    badges.push({
+    metrics.push({
       text:
         live.mistakeCount > 0
           ? `${live.mistakeCount}টি ভুল প্রশ্ন বাকি`
           : "কোনো ভুল বাকি নেই",
-      variant: live.mistakeCount > 0 ? "destructive" : "success",
+      tone: live.mistakeCount > 0 ? "destructive" : "success",
+      icon: live.mistakeCount > 0 ? AlertCircle : CheckCircle2,
     })
   }
 
-  return badges
+  return metrics
+}
+
+const METRIC_TONE_CLASS: Record<LiveMetricInfo["tone"], string> = {
+  default: "text-foreground",
+  accent: "text-accent-text",
+  success: "text-success",
+  warning: "text-warning",
+  destructive: "text-destructive-text",
 }
 
 export function PreparationClient() {
@@ -457,21 +462,6 @@ export function PreparationClient() {
     onSuccess: async () => {
       await refresh()
       toast.success("তালিকা থেকে সরানো হয়েছে।")
-    },
-    onError: (error) => toast.error(errorMessage(error)),
-  })
-
-  const clearCompleted = useMutation({
-    mutationFn: () =>
-      api.delete<{ deletedCount: number }>("/preparation?scope=completed"),
-    onSuccess: async (res) => {
-      await refresh()
-      const n = res.data?.deletedCount ?? 0
-      toast.success(
-        n > 0
-          ? `${n}টি সম্পন্ন কাজ তালিকা থেকে সরানো হয়েছে।`
-          : "কোনো সম্পন্ন কাজ নেই।"
-      )
     },
     onError: (error) => toast.error(errorMessage(error)),
   })
@@ -635,7 +625,7 @@ export function PreparationClient() {
     const unavailable = item.available === false
     const live = item.live
     const subtitle = formatCleanSubtitle(item)
-    const liveBadges = getLiveBadges(item, nowMs)
+    const liveMetrics = getLiveMetrics(item, nowMs)
     const dateMeta = getTargetDateLabel(
       item.targetDateIso ?? null,
       item.completed
@@ -643,6 +633,31 @@ export function PreparationClient() {
     const busy =
       (update.isPending && update.variables?.id === item.id) ||
       (remove.isPending && remove.variables === item.id)
+
+    const toneStyle = KIND_TONE_STYLES[details.tone]
+    const hasMastery =
+      (item.kind === "STUDY" || item.kind === "PRACTICE") &&
+      typeof live?.masteryPercent === "number"
+    const hasVideos =
+      item.kind === "STUDY" &&
+      typeof live?.videosTotal === "number" &&
+      live.videosTotal > 0
+    const allVideosWatched =
+      hasVideos && (live?.videosWatched ?? 0) >= (live?.videosTotal ?? 0)
+    const hasReviewTelemetry =
+      item.kind === "REVIEW" && typeof live?.totalCards === "number"
+    const reviewTotal = live?.totalCards ?? 0
+    const reviewDue = live?.dueCards ?? 0
+    const reviewNew = live?.newCards ?? 0
+    const reviewRemaining = reviewDue + reviewNew
+    const reviewDone = Math.max(0, reviewTotal - reviewRemaining)
+    const reviewAllDone = reviewTotal > 0 && reviewRemaining === 0
+
+    const showReadyBanner =
+      Boolean(live?.readyToComplete) && !item.completed && !unavailable
+    const hasTelemetry =
+      hasMastery || hasVideos || hasReviewTelemetry || liveMetrics.length > 0
+    const hasBodyContent = hasTelemetry || Boolean(item.note) || showReadyBanner
 
     const hasResume = item.kind === "EXAM" && Boolean(live?.inProgressAttemptId)
     const primaryCtaLabel = hasResume
@@ -657,49 +672,127 @@ export function PreparationClient() {
       <Card
         key={item.id}
         className={cn(
-          "justify-between rounded-2xl transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-md",
-          item.pinned && !item.completed && "border-primary/40",
-          (item.completed || unavailable) && "bg-surface-elevated/75"
+          "relative gap-4 rounded-[22px] border-border/85 pt-5 shadow-xs transition-[border-color,box-shadow] duration-200",
+          !item.completed &&
+            !unavailable &&
+            "hover:border-primary/35 hover:shadow-md",
+          item.pinned &&
+            !item.completed &&
+            !unavailable &&
+            "border-primary/35 shadow-sm",
+          item.completed && "border-border/70 bg-surface-elevated/70 shadow-none",
+          unavailable && "border-warning/30 bg-surface-elevated/75 shadow-none"
         )}
       >
-        <CardHeader className="gap-3 px-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <ItemMedia
-              variant="icon"
-              tone={unavailable ? "warning" : details.tone}
-              aria-hidden="true"
-            >
-              <Icon />
-            </ItemMedia>
+        {item.pinned && !item.completed && !unavailable && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-linear-to-r from-primary via-primary/70 to-primary/15"
+          />
+        )}
 
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <Badge variant="secondary">{details.label}</Badge>
-              {item.pinned && !item.completed && (
-                <Badge variant="accent">
-                  <Pin aria-hidden="true" />
-                  ফোকাস
-                </Badge>
+        <CardHeader className="gap-x-3 px-5">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <div
+              aria-hidden="true"
+              className={cn(
+                "flex size-11 shrink-0 items-center justify-center rounded-2xl border transition-colors",
+                unavailable
+                  ? KIND_TONE_STYLES.warning.icon
+                  : item.completed
+                    ? "border-border/80 bg-muted/70 text-muted-foreground"
+                    : toneStyle.icon
               )}
-              {dateMeta && (
-                <Badge variant={dateMeta.variant}>
-                  <Calendar aria-hidden="true" />
-                  {dateMeta.text}
-                </Badge>
-              )}
-              {item.completed && !unavailable && (
-                <Badge variant="success">
-                  <Check aria-hidden="true" />
-                  সম্পন্ন
-                </Badge>
-              )}
-              {unavailable && <Badge variant="warning">উপলব্ধ নয়</Badge>}
+            >
+              <Icon className="size-5 stroke-[1.9]" />
+            </div>
+
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-none">
+                <span
+                  className={cn(
+                    "font-bold tracking-tight",
+                    unavailable
+                      ? KIND_TONE_STYLES.warning.label
+                      : item.completed
+                        ? "text-muted-foreground"
+                        : toneStyle.label
+                  )}
+                >
+                  {details.label}
+                </span>
+
+                {subtitle && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="text-muted-foreground/40 select-none"
+                    >
+                      ·
+                    </span>
+                    <span className="font-medium text-muted-foreground wrap-anywhere">
+                      {subtitle}
+                    </span>
+                  </>
+                )}
+
+                {item.pinned && !item.completed && !unavailable && (
+                  <Badge
+                    variant="accent"
+                    className="h-5 gap-1 rounded-md px-1.5 py-0 text-[11px] font-bold"
+                  >
+                    <Pin aria-hidden="true" />
+                    ফোকাস
+                  </Badge>
+                )}
+
+                {dateMeta && (
+                  <Badge
+                    variant={dateMeta.variant}
+                    className="h-5 gap-1 rounded-md px-1.5 py-0 text-[11px] font-semibold"
+                  >
+                    <Calendar aria-hidden="true" />
+                    {dateMeta.text}
+                  </Badge>
+                )}
+
+                {item.completed && !unavailable && (
+                  <Badge
+                    variant="success"
+                    className="h-5 gap-1 rounded-md px-1.5 py-0 text-[11px] font-bold"
+                  >
+                    <Check aria-hidden="true" />
+                    সম্পন্ন
+                  </Badge>
+                )}
+
+                {unavailable && (
+                  <Badge
+                    variant="warning"
+                    className="h-5 rounded-md px-1.5 py-0 text-[11px] font-bold"
+                  >
+                    উপলব্ধ নয়
+                  </Badge>
+                )}
+              </div>
+
+              <CardTitle
+                className={cn(
+                  "font-display text-[17px] leading-snug font-bold tracking-[-0.015em] text-pretty wrap-anywhere sm:text-[18px]",
+                  item.completed &&
+                    "text-muted-foreground line-through decoration-muted-foreground/45",
+                  unavailable && "text-muted-foreground"
+                )}
+              >
+                {item.title}
+              </CardTitle>
             </div>
           </div>
 
-          <CardAction className="flex items-center gap-1.5">
+          <CardAction className="-mt-0.5 -mr-1.5 flex items-center gap-0.5">
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="inline-flex items-center justify-center p-1">
+                <span className="inline-flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-muted/70">
                   <Checkbox
                     checked={item.completed}
                     disabled={busy || unavailable}
@@ -709,6 +802,7 @@ export function PreparationClient() {
                         patch: { completed: checked === true },
                       })
                     }
+                    className="size-[18px] rounded-[5px]"
                     aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
                   />
                 </span>
@@ -725,6 +819,7 @@ export function PreparationClient() {
                     variant="ghost"
                     size="icon-sm"
                     disabled={busy}
+                    className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
                     aria-label={`আরও অপশন: ${item.title}`}
                   >
                     <MoreHorizontal aria-hidden="true" />
@@ -789,47 +884,179 @@ export function PreparationClient() {
           </CardAction>
         </CardHeader>
 
-        <CardContent className="flex flex-1 flex-col gap-3 px-5">
-          <CardTitle
-            className={cn(
-              "font-display text-lg leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere sm:text-xl",
-              (item.completed || unavailable) && "text-muted-foreground"
+        {hasBodyContent && (
+          <CardContent className="flex flex-col gap-3 px-5">
+            {(hasMastery || hasVideos) && (
+              <div className="flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-muted/40 px-4 py-3 tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+                  {hasMastery ? (
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-xs font-semibold text-muted-foreground">
+                        দক্ষতা
+                      </span>
+                      <span
+                        className={cn(
+                          "font-display text-sm font-bold",
+                          live!.masteryPercent! >= 70
+                            ? "text-success"
+                            : "text-foreground"
+                        )}
+                      >
+                        {live!.masteryPercent}%
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      ভিডিও অগ্রগতি
+                    </span>
+                  )}
+
+                  {hasVideos && (
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 text-xs font-semibold",
+                        allVideosWatched
+                          ? "text-success"
+                          : "text-muted-foreground"
+                      )}
+                    >
+                      {allVideosWatched ? (
+                        <CheckCircle2
+                          className="size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <PlayCircle
+                          className="size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>
+                        {live!.videosWatched ?? 0}/{live!.videosTotal} ভিডিও
+                        {allVideosWatched ? " সম্পন্ন" : ""}
+                      </span>
+                    </span>
+                  )}
+                </div>
+
+                {hasMastery ? (
+                  <Progress
+                    value={live!.masteryPercent!}
+                    label={`দক্ষতা ${live!.masteryPercent}%`}
+                    className="h-1.5 bg-border/70"
+                    indicatorClassName={
+                      live!.masteryPercent! >= 70 ? "bg-success" : "bg-primary"
+                    }
+                  />
+                ) : (
+                  <Progress
+                    value={live!.videosWatched ?? 0}
+                    max={live!.videosTotal}
+                    label={`ভিডিও ${live!.videosWatched ?? 0}/${live!.videosTotal}`}
+                    className="h-1.5 bg-border/70"
+                    indicatorClassName={
+                      allVideosWatched ? "bg-success" : "bg-primary"
+                    }
+                  />
+                )}
+              </div>
             )}
-          >
-            {item.title}
-          </CardTitle>
 
-          {(subtitle || liveBadges.length > 0) && (
-            <div className="flex flex-wrap items-center gap-2 tabular-nums">
-              {subtitle && <Badge variant="outline">{subtitle}</Badge>}
-              {liveBadges.map((badge) => {
-                const BadgeIcon = badge.icon
-                return (
-                  <Badge key={badge.text} variant={badge.variant}>
-                    {BadgeIcon && <BadgeIcon aria-hidden="true" />}
-                    {badge.text}
-                  </Badge>
-                )
-              })}
-            </div>
-          )}
+            {hasReviewTelemetry && (
+              <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-muted/40 px-4 py-3 tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1.5",
+                      reviewAllDone ? "text-success" : "text-foreground"
+                    )}
+                  >
+                    {reviewAllDone ? (
+                      <CheckCircle2
+                        className="size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Layers
+                        className="size-3.5 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {reviewRemaining > 0
+                        ? `${reviewDue} বাকি · ${reviewNew} নতুন`
+                        : reviewTotal > 0
+                          ? "সব কার্ড রিভিউ সম্পন্ন"
+                          : "কার্ড নেই"}
+                    </span>
+                  </span>
+                  {reviewTotal > 0 && (
+                    <span className="text-muted-foreground">
+                      {reviewDone}/{reviewTotal}
+                    </span>
+                  )}
+                </div>
+                {reviewTotal > 0 && (
+                  <Progress
+                    value={reviewDone}
+                    max={reviewTotal}
+                    label={`রিভিউ ${reviewDone}/${reviewTotal}`}
+                    className="h-1.5 bg-border/70"
+                    indicatorClassName={
+                      reviewAllDone ? "bg-success" : "bg-primary"
+                    }
+                  />
+                )}
+              </div>
+            )}
 
-          {item.note && (
-            <div className="flex items-start gap-2 rounded-xl bg-muted/50 px-3 py-2 text-sm font-medium text-foreground">
-              <StickyNote
-                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <span className="wrap-anywhere">{item.note}</span>
-            </div>
-          )}
+            {liveMetrics.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-border/60 bg-muted/40 px-4 py-2.5 text-xs font-semibold tabular-nums">
+                {liveMetrics.map((metric) => {
+                  const MetricIcon = metric.icon
+                  return (
+                    <span
+                      key={metric.text}
+                      className={cn(
+                        "inline-flex items-center gap-1.5",
+                        METRIC_TONE_CLASS[metric.tone]
+                      )}
+                    >
+                      {metric.pulse && (
+                        <span
+                          aria-hidden="true"
+                          className="size-2 shrink-0 rounded-full bg-primary"
+                        />
+                      )}
+                      {MetricIcon && (
+                        <MetricIcon
+                          className={cn(
+                            "size-3.5 shrink-0",
+                            metric.tone === "default" && "text-muted-foreground"
+                          )}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{metric.text}</span>
+                    </span>
+                  )
+                })}
+              </div>
+            )}
 
-          {live?.readyToComplete && !item.completed && !unavailable && (
-            <div className="pt-0.5">
-              <Button
+            {item.note && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-border/50 bg-muted/25 px-3.5 py-2.5 text-[13px] leading-relaxed font-medium text-foreground/90">
+                <StickyNote
+                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span className="wrap-anywhere">{item.note}</span>
+              </div>
+            )}
+
+            {showReadyBanner && (
+              <button
                 type="button"
-                variant="outline-primary"
-                size="xs"
                 disabled={busy}
                 onClick={() =>
                   update.mutate({
@@ -837,15 +1064,26 @@ export function PreparationClient() {
                     patch: { completed: true },
                   })
                 }
+                className="group/ready flex w-full items-center justify-between gap-3 rounded-xl border border-success/25 bg-success-subtle/45 px-3.5 py-2.5 text-left text-xs font-bold text-success transition-[background-color,border-color] duration-150 hover:border-success/45 hover:bg-success-subtle/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
               >
-                <Check data-icon="inline-start" aria-hidden="true" />
-                কাজটি হয়েছে — সম্পন্ন মার্ক করুন
-              </Button>
-            </div>
-          )}
-        </CardContent>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success/15 text-success transition-colors group-hover/ready:bg-success group-hover/ready:text-primary-foreground">
+                    <Check className="size-3 stroke-[2.5]" aria-hidden="true" />
+                  </span>
+                  <span className="leading-snug">
+                    কাজটি হয়েছে — সম্পন্ন মার্ক করুন
+                  </span>
+                </span>
+                <ArrowRight
+                  className="size-3.5 shrink-0 opacity-65 transition-transform duration-150 group-hover/ready:translate-x-0.5 group-hover/ready:opacity-100"
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </CardContent>
+        )}
 
-        <CardFooter className="justify-between gap-2 px-5 py-3">
+        <CardFooter className="mt-auto justify-between gap-3 border-t border-border/55 bg-transparent px-5 py-3.5">
           {!unavailable && !item.completed ? (
             <Toggle
               variant="default"
@@ -863,14 +1101,30 @@ export function PreparationClient() {
                   ? `ফোকাস থেকে সরান: ${item.title}`
                   : `আজকের ফোকাসে পিন করুন: ${item.title}`
               }
-              className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-text"
+              className="h-8 gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-semibold text-muted-foreground hover:bg-muted/70 hover:text-foreground aria-pressed:border-primary/20 aria-pressed:bg-accent aria-pressed:font-bold aria-pressed:text-accent-text data-[state=on]:border-primary/20 data-[state=on]:bg-accent data-[state=on]:font-bold data-[state=on]:text-accent-text"
             >
               <Pin aria-hidden="true" />
               {item.pinned ? "ফোকাসে আছে" : "ফোকাস"}
             </Toggle>
           ) : (
-            <span className="text-xs font-bold text-muted-foreground">
-              {unavailable ? "আইটেমটি আর পাওয়া যাচ্ছে না" : "সম্পন্ন কাজ"}
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              {unavailable ? (
+                <>
+                  <AlertCircle
+                    className="size-3.5 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                  আইটেমটি আর পাওয়া যাচ্ছে না
+                </>
+              ) : (
+                <>
+                  <CheckCircle2
+                    className="size-3.5 shrink-0 text-success"
+                    aria-hidden="true"
+                  />
+                  সম্পন্ন কাজ
+                </>
+              )}
             </span>
           )}
 
@@ -881,6 +1135,7 @@ export function PreparationClient() {
               size="sm"
               disabled={busy}
               onClick={() => remove.mutate(item.id)}
+              className="rounded-xl px-3.5"
             >
               {remove.isPending && remove.variables === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -895,6 +1150,7 @@ export function PreparationClient() {
               onClick={() => void launchDrill(item)}
               variant={item.completed ? "outline" : "default"}
               size="sm"
+              className="rounded-xl px-4 shadow-2xs"
             >
               {launchingId === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -908,10 +1164,15 @@ export function PreparationClient() {
               asChild
               variant={hasResume || !item.completed ? "default" : "outline"}
               size="sm"
+              className="group/cta rounded-xl px-4 shadow-2xs"
             >
               <Link href={item.href}>
                 {primaryCtaLabel}
-                <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                <ArrowRight
+                  data-icon="inline-end"
+                  className="transition-transform duration-150 group-hover/cta:translate-x-0.5"
+                  aria-hidden="true"
+                />
               </Link>
             </Button>
           )}
@@ -930,37 +1191,27 @@ export function PreparationClient() {
               আমার প্রস্তুতি
             </h1>
             {counts && counts.all > 0 && (
-              <Badge
-                variant={remainingCount === 0 ? "success" : "secondary"}
-                className="px-3 py-1 text-xs font-extrabold tabular-nums"
-              >
-                {counts.completed}/{counts.all} সম্পন্ন · {completionPct}%
-              </Badge>
+              <div className="inline-flex items-center gap-2.5 rounded-full border border-border/80 bg-surface-elevated px-3 py-1.5 text-xs font-bold text-foreground shadow-2xs tabular-nums">
+                <Progress
+                  value={completionPct}
+                  label={`প্রস্তুতির অগ্রগতি ${completionPct}%`}
+                  className="h-1.5 w-12 bg-border/75"
+                  indicatorClassName={
+                    remainingCount === 0 ? "bg-success" : "bg-primary"
+                  }
+                />
+                <span>
+                  {counts.completed}/{counts.all} সম্পন্ন
+                </span>
+                <span className="text-muted-foreground">· {completionPct}%</span>
+              </div>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            {counts && counts.completed > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={clearCompleted.isPending}
-                onClick={() => clearCompleted.mutate()}
-              >
-                {clearCompleted.isPending ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <Trash2 data-icon="inline-start" aria-hidden="true" />
-                )}
-                সম্পন্নগুলো সরান
-              </Button>
-            )}
-            <Button onClick={() => openAddDialog()}>
-              <Plus data-icon="inline-start" aria-hidden="true" />
-              যোগ করুন
-            </Button>
-          </div>
+          <Button onClick={() => openAddDialog()}>
+            <Plus data-icon="inline-start" aria-hidden="true" />
+            যোগ করুন
+          </Button>
         </header>
 
         {/* Geometrically Unified Single Control Row (All rounded-xl, h-11) */}
@@ -1211,26 +1462,28 @@ export function PreparationClient() {
           <div
             role="status"
             aria-label="প্রস্তুতির তালিকা লোড হচ্ছে"
-            className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+            className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5"
           >
             {[1, 2, 3, 4].map((id) => (
-              <Card key={id} className="rounded-2xl">
+              <Card
+                key={id}
+                className="gap-4 rounded-[22px] border-border/85 pt-5 shadow-xs"
+              >
                 <CardHeader className="px-5">
-                  <div className="flex items-center gap-3">
-                    <Skeleton className="size-11 rounded-xl" />
-                    <Skeleton className="h-5 w-24 rounded-full" />
+                  <div className="flex items-start gap-3.5">
+                    <Skeleton className="size-11 shrink-0 rounded-2xl" />
+                    <div className="flex flex-1 flex-col gap-2 pt-0.5">
+                      <Skeleton className="h-3.5 w-36 rounded-md" />
+                      <Skeleton className="h-5 w-4/5 rounded-md" />
+                    </div>
                   </div>
                 </CardHeader>
-                <CardContent className="flex flex-col gap-3 px-5">
-                  <Skeleton className="h-6 w-4/5" />
-                  <div className="flex gap-2">
-                    <Skeleton className="h-5 w-20 rounded-full" />
-                    <Skeleton className="h-5 w-28 rounded-full" />
-                  </div>
+                <CardContent className="px-5">
+                  <Skeleton className="h-16 w-full rounded-2xl" />
                 </CardContent>
-                <CardFooter className="justify-between px-5 py-3">
-                  <Skeleton className="h-7 w-16" />
-                  <Skeleton className="h-9 w-28 rounded-xl" />
+                <CardFooter className="mt-auto justify-between border-t border-border/55 bg-transparent px-5 py-3.5">
+                  <Skeleton className="h-8 w-20 rounded-lg" />
+                  <Skeleton className="h-9 w-24 rounded-xl" />
                 </CardFooter>
               </Card>
             ))}
@@ -1317,30 +1570,40 @@ export function PreparationClient() {
               list.isFetching && "opacity-60"
             )}
           >
-            <section aria-label="আজকের ফোকাস" className="flex flex-col gap-3">
+            <section aria-label="আজকের ফোকাস" className="flex flex-col gap-3.5">
               <div className="flex items-center gap-2">
-                <h2 className="font-display text-lg font-extrabold text-foreground">
+                <Pin
+                  className="size-4 text-accent-text"
+                  aria-hidden="true"
+                />
+                <h2 className="font-display text-base font-bold tracking-tight text-foreground">
                   আজকের ফোকাস
                 </h2>
-                <Badge variant="accent" className="tabular-nums">
+                <Badge
+                  variant="accent"
+                  className="rounded-md px-1.5 py-0 text-[11px] tabular-nums"
+                >
                   {pinnedItems.length}
                 </Badge>
               </div>
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
                 {pinnedItems.map(renderCard)}
               </div>
             </section>
 
-            <section aria-label="বাকি কাজ" className="flex flex-col gap-3">
+            <section aria-label="বাকি কাজ" className="flex flex-col gap-3.5">
               <div className="flex items-center gap-2">
-                <h2 className="font-display text-lg font-extrabold text-foreground">
+                <h2 className="font-display text-base font-bold tracking-tight text-foreground">
                   বাকি কাজ
                 </h2>
-                <Badge variant="secondary" className="tabular-nums">
+                <Badge
+                  variant="secondary"
+                  className="rounded-md px-1.5 py-0 text-[11px] tabular-nums"
+                >
                   {regularItems.length}
                 </Badge>
               </div>
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
                 {regularItems.map(renderCard)}
               </div>
             </section>
@@ -1349,7 +1612,7 @@ export function PreparationClient() {
           <section
             aria-label="আমার প্রস্তুতির তালিকা"
             className={cn(
-              "grid grid-cols-1 gap-4 transition-opacity lg:grid-cols-2",
+              "grid grid-cols-1 gap-4 transition-opacity lg:grid-cols-2 lg:gap-5",
               list.isFetching && "opacity-60"
             )}
           >
