@@ -173,24 +173,19 @@ export const PREPARATION_KINDS = {
 
 const KIND_TONE_STYLES = {
   accent: {
-    icon: "border-primary/15 bg-accent/85 text-accent-text",
-    label: "text-accent-text",
+    icon: "border-primary/12 bg-accent/75 text-accent-text",
   },
   primary: {
-    icon: "border-primary/20 bg-primary/10 text-primary",
-    label: "text-primary",
+    icon: "border-primary/15 bg-primary/10 text-primary",
   },
   success: {
-    icon: "border-success/20 bg-success-subtle/85 text-success",
-    label: "text-success",
+    icon: "border-success/15 bg-success-subtle/80 text-success",
   },
   warning: {
-    icon: "border-warning/20 bg-warning-subtle/85 text-warning",
-    label: "text-warning",
+    icon: "border-warning/15 bg-warning-subtle/80 text-warning",
   },
   destructive: {
-    icon: "border-destructive/20 bg-destructive-subtle/85 text-destructive-text",
-    label: "text-destructive-text",
+    icon: "border-destructive/15 bg-destructive-subtle/80 text-destructive-text",
   },
 } as const
 
@@ -339,6 +334,10 @@ export function PreparationClient() {
   const [search, setSearch] = useState(() =>
     (searchParams?.get("q") ?? "").trim()
   )
+  const [searchOpen, setSearchOpen] = useState(() =>
+    Boolean((searchParams?.get("q") ?? "").trim())
+  )
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const debouncedSearch = useDebouncedValue(search.trim(), 260)
 
   const [adding, setAdding] = useState(false)
@@ -588,6 +587,7 @@ export function PreparationClient() {
     setStatusState("active")
     setPinnedOnlyState(false)
     setSearch("")
+    setSearchOpen(false)
     setFiltersOpen(false)
     syncUrl({ kind: "ALL", status: "active", pinnedOnly: false, q: "" })
   }
@@ -672,16 +672,13 @@ export function PreparationClient() {
       <Card
         key={item.id}
         className={cn(
-          "relative gap-4 rounded-[22px] border-border/85 pt-5 shadow-xs transition-[border-color,box-shadow] duration-200",
-          !item.completed &&
-            !unavailable &&
-            "hover:border-primary/35 hover:shadow-md",
+          "relative gap-3 rounded-[22px] border-border/70 bg-surface-elevated pt-4 shadow-sm transition-[border-color,box-shadow] duration-200 sm:gap-3.5 sm:rounded-[24px] sm:pt-5",
+          !unavailable && "hover:border-primary/30 hover:shadow-md",
           item.pinned &&
             !item.completed &&
             !unavailable &&
-            "border-primary/35 shadow-sm",
-          item.completed && "border-border/70 bg-surface-elevated/70 shadow-none",
-          unavailable && "border-warning/30 bg-surface-elevated/75 shadow-none"
+            "border-primary/35",
+          unavailable && "border-warning/30 bg-surface-elevated/80 shadow-none"
         )}
       >
         {item.pinned && !item.completed && !unavailable && (
@@ -691,34 +688,23 @@ export function PreparationClient() {
           />
         )}
 
-        <CardHeader className="gap-x-3 px-5">
-          <div className="flex min-w-0 items-start gap-3.5">
+        <CardHeader className="gap-x-2.5 px-4 sm:gap-x-3 sm:px-5">
+          <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
             <div
               aria-hidden="true"
               className={cn(
-                "flex size-11 shrink-0 items-center justify-center rounded-2xl border transition-colors",
+                "flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors sm:size-11",
                 unavailable
                   ? KIND_TONE_STYLES.warning.icon
-                  : item.completed
-                    ? "border-border/80 bg-muted/70 text-muted-foreground"
-                    : toneStyle.icon
+                  : toneStyle.icon
               )}
             >
-              <Icon className="size-5 stroke-[1.9]" />
+              <Icon className="size-[18px] stroke-[1.9] sm:size-5" />
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-none">
-                <span
-                  className={cn(
-                    "font-bold tracking-tight",
-                    unavailable
-                      ? KIND_TONE_STYLES.warning.label
-                      : item.completed
-                        ? "text-muted-foreground"
-                        : toneStyle.label
-                  )}
-                >
+                <span className="font-bold tracking-tight text-foreground/75">
                   {details.label}
                 </span>
 
@@ -726,10 +712,8 @@ export function PreparationClient() {
                   <>
                     <span
                       aria-hidden="true"
-                      className="text-muted-foreground/40 select-none"
-                    >
-                      ·
-                    </span>
+                      className="h-3 w-px shrink-0 bg-border"
+                    />
                     <span className="font-medium text-muted-foreground wrap-anywhere">
                       {subtitle}
                     </span>
@@ -739,7 +723,7 @@ export function PreparationClient() {
                 {item.pinned && !item.completed && !unavailable && (
                   <Badge
                     variant="accent"
-                    className="h-5 gap-1 rounded-md px-1.5 py-0 text-[11px] font-bold"
+                    className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-bold"
                   >
                     <Pin aria-hidden="true" />
                     ফোকাস
@@ -749,7 +733,7 @@ export function PreparationClient() {
                 {dateMeta && (
                   <Badge
                     variant={dateMeta.variant}
-                    className="h-5 gap-1 rounded-md px-1.5 py-0 text-[11px] font-semibold"
+                    className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-semibold"
                   >
                     <Calendar aria-hidden="true" />
                     {dateMeta.text}
@@ -759,7 +743,7 @@ export function PreparationClient() {
                 {item.completed && !unavailable && (
                   <Badge
                     variant="success"
-                    className="h-5 gap-1 rounded-md px-1.5 py-0 text-[11px] font-bold"
+                    className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-bold"
                   >
                     <Check aria-hidden="true" />
                     সম্পন্ন
@@ -769,7 +753,7 @@ export function PreparationClient() {
                 {unavailable && (
                   <Badge
                     variant="warning"
-                    className="h-5 rounded-md px-1.5 py-0 text-[11px] font-bold"
+                    className="h-5 rounded-full border-transparent px-2 py-0 text-[11px] font-bold"
                   >
                     উপলব্ধ নয়
                   </Badge>
@@ -778,9 +762,7 @@ export function PreparationClient() {
 
               <CardTitle
                 className={cn(
-                  "font-display text-[17px] leading-snug font-bold tracking-[-0.015em] text-pretty wrap-anywhere sm:text-[18px]",
-                  item.completed &&
-                    "text-muted-foreground line-through decoration-muted-foreground/45",
+                  "font-display text-[17px] leading-snug font-bold tracking-[-0.015em] text-pretty text-foreground wrap-anywhere sm:text-[18px]",
                   unavailable && "text-muted-foreground"
                 )}
               >
@@ -789,10 +771,10 @@ export function PreparationClient() {
             </div>
           </div>
 
-          <CardAction className="-mt-0.5 -mr-1.5 flex items-center gap-0.5">
+          <CardAction className="-mr-1 flex items-center gap-1.5">
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="inline-flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-muted/70">
+                <span className="inline-flex size-8 items-center justify-center rounded-full transition-colors hover:bg-muted/60">
                   <Checkbox
                     checked={item.completed}
                     disabled={busy || unavailable}
@@ -802,7 +784,7 @@ export function PreparationClient() {
                         patch: { completed: checked === true },
                       })
                     }
-                    className="size-[18px] rounded-[5px]"
+                    className="size-6 rounded-full border-[1.5px] border-border bg-surface-elevated shadow-2xs transition-[border-color,background-color,box-shadow] duration-150 hover:border-primary/55 hover:bg-accent/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-checked:shadow-xs [&_[data-slot=checkbox-indicator]>svg]:size-3.5 [&_[data-slot=checkbox-indicator]>svg]:stroke-[2.5]"
                     aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
                   />
                 </span>
@@ -819,7 +801,7 @@ export function PreparationClient() {
                     variant="ghost"
                     size="icon-sm"
                     disabled={busy}
-                    className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
+                    className="size-8 rounded-full text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                     aria-label={`আরও অপশন: ${item.title}`}
                   >
                     <MoreHorizontal aria-hidden="true" />
@@ -885,9 +867,9 @@ export function PreparationClient() {
         </CardHeader>
 
         {hasBodyContent && (
-          <CardContent className="flex flex-col gap-3 px-5">
+          <CardContent className="flex flex-col gap-2.5 px-4 sm:gap-3 sm:px-5">
             {(hasMastery || hasVideos) && (
-              <div className="flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-muted/40 px-4 py-3 tabular-nums">
+              <div className="flex flex-col gap-2 rounded-2xl border border-border/45 bg-muted/45 px-3.5 py-2.5 tabular-nums sm:gap-2.5 sm:px-4 sm:py-3">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
                   {hasMastery ? (
                     <div className="flex items-baseline gap-2">
@@ -896,7 +878,7 @@ export function PreparationClient() {
                       </span>
                       <span
                         className={cn(
-                          "font-display text-sm font-bold",
+                          "font-display text-sm font-extrabold",
                           live!.masteryPercent! >= 70
                             ? "text-success"
                             : "text-foreground"
@@ -914,7 +896,7 @@ export function PreparationClient() {
                   {hasVideos && (
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1.5 text-xs font-semibold",
+                        "inline-flex items-center gap-1.5 text-xs font-bold",
                         allVideosWatched
                           ? "text-success"
                           : "text-muted-foreground"
@@ -943,7 +925,7 @@ export function PreparationClient() {
                   <Progress
                     value={live!.masteryPercent!}
                     label={`দক্ষতা ${live!.masteryPercent}%`}
-                    className="h-1.5 bg-border/70"
+                    className="h-1.5 bg-border/60"
                     indicatorClassName={
                       live!.masteryPercent! >= 70 ? "bg-success" : "bg-primary"
                     }
@@ -953,7 +935,7 @@ export function PreparationClient() {
                     value={live!.videosWatched ?? 0}
                     max={live!.videosTotal}
                     label={`ভিডিও ${live!.videosWatched ?? 0}/${live!.videosTotal}`}
-                    className="h-1.5 bg-border/70"
+                    className="h-1.5 bg-border/60"
                     indicatorClassName={
                       allVideosWatched ? "bg-success" : "bg-primary"
                     }
@@ -963,7 +945,7 @@ export function PreparationClient() {
             )}
 
             {hasReviewTelemetry && (
-              <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-muted/40 px-4 py-3 tabular-nums">
+              <div className="flex flex-col gap-2 rounded-2xl border border-border/45 bg-muted/45 px-4 py-3 tabular-nums">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
                   <span
                     className={cn(
@@ -1001,7 +983,7 @@ export function PreparationClient() {
                     value={reviewDone}
                     max={reviewTotal}
                     label={`রিভিউ ${reviewDone}/${reviewTotal}`}
-                    className="h-1.5 bg-border/70"
+                    className="h-1.5 bg-border/60"
                     indicatorClassName={
                       reviewAllDone ? "bg-success" : "bg-primary"
                     }
@@ -1011,7 +993,7 @@ export function PreparationClient() {
             )}
 
             {liveMetrics.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-border/60 bg-muted/40 px-4 py-2.5 text-xs font-semibold tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-border/45 bg-muted/45 px-4 py-2.5 text-xs font-semibold tabular-nums">
                 {liveMetrics.map((metric) => {
                   const MetricIcon = metric.icon
                   return (
@@ -1045,7 +1027,7 @@ export function PreparationClient() {
             )}
 
             {item.note && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-border/50 bg-muted/25 px-3.5 py-2.5 text-[13px] leading-relaxed font-medium text-foreground/90">
+              <div className="flex items-start gap-2.5 rounded-2xl border border-border/45 bg-muted/30 px-3.5 py-2.5 text-[13px] leading-relaxed font-medium text-foreground/90">
                 <StickyNote
                   className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
                   aria-hidden="true"
@@ -1064,7 +1046,7 @@ export function PreparationClient() {
                     patch: { completed: true },
                   })
                 }
-                className="group/ready flex w-full items-center justify-between gap-3 rounded-xl border border-success/25 bg-success-subtle/45 px-3.5 py-2.5 text-left text-xs font-bold text-success transition-[background-color,border-color] duration-150 hover:border-success/45 hover:bg-success-subtle/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+                className="group/ready flex w-full items-center justify-between gap-3 rounded-2xl border border-success/25 bg-success-subtle/45 px-3.5 py-2.5 text-left text-xs font-bold text-success transition-[background-color,border-color] duration-150 hover:border-success/45 hover:bg-success-subtle/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success/15 text-success transition-colors group-hover/ready:bg-success group-hover/ready:text-primary-foreground">
@@ -1083,7 +1065,7 @@ export function PreparationClient() {
           </CardContent>
         )}
 
-        <CardFooter className="mt-auto justify-between gap-3 border-t border-border/55 bg-transparent px-5 py-3.5">
+        <CardFooter className="mt-auto justify-between gap-3 border-t-0 bg-transparent px-4 pt-0.5 pb-3.5 sm:px-5 sm:pb-4">
           {!unavailable && !item.completed ? (
             <Toggle
               variant="default"
@@ -1101,17 +1083,17 @@ export function PreparationClient() {
                   ? `ফোকাস থেকে সরান: ${item.title}`
                   : `আজকের ফোকাসে পিন করুন: ${item.title}`
               }
-              className="h-8 gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-semibold text-muted-foreground hover:bg-muted/70 hover:text-foreground aria-pressed:border-primary/20 aria-pressed:bg-accent aria-pressed:font-bold aria-pressed:text-accent-text data-[state=on]:border-primary/20 data-[state=on]:bg-accent data-[state=on]:font-bold data-[state=on]:text-accent-text"
+              className="h-8 gap-1.5 rounded-full border border-transparent px-3 text-xs font-semibold text-muted-foreground hover:bg-muted/70 hover:text-foreground aria-pressed:border-primary/20 aria-pressed:bg-accent aria-pressed:font-bold aria-pressed:text-accent-text data-[state=on]:border-primary/20 data-[state=on]:bg-accent data-[state=on]:font-bold data-[state=on]:text-accent-text"
             >
               <Pin aria-hidden="true" />
               {item.pinned ? "ফোকাসে আছে" : "ফোকাস"}
             </Toggle>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground/75">
               {unavailable ? (
                 <>
                   <AlertCircle
-                    className="size-3.5 shrink-0 text-warning"
+                    className="size-4 shrink-0 text-warning"
                     aria-hidden="true"
                   />
                   আইটেমটি আর পাওয়া যাচ্ছে না
@@ -1119,7 +1101,7 @@ export function PreparationClient() {
               ) : (
                 <>
                   <CheckCircle2
-                    className="size-3.5 shrink-0 text-success"
+                    className="size-4 shrink-0 text-success"
                     aria-hidden="true"
                   />
                   সম্পন্ন কাজ
@@ -1135,7 +1117,7 @@ export function PreparationClient() {
               size="sm"
               disabled={busy}
               onClick={() => remove.mutate(item.id)}
-              className="rounded-xl px-3.5"
+              className="h-9 rounded-full px-4"
             >
               {remove.isPending && remove.variables === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -1150,7 +1132,7 @@ export function PreparationClient() {
               onClick={() => void launchDrill(item)}
               variant={item.completed ? "outline" : "default"}
               size="sm"
-              className="rounded-xl px-4 shadow-2xs"
+              className="h-9 rounded-full px-4.5 shadow-2xs"
             >
               {launchingId === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -1164,7 +1146,7 @@ export function PreparationClient() {
               asChild
               variant={hasResume || !item.completed ? "default" : "outline"}
               size="sm"
-              className="group/cta rounded-xl px-4 shadow-2xs"
+              className="group/cta h-9 rounded-full px-4.5 shadow-2xs"
             >
               <Link href={item.href}>
                 {primaryCtaLabel}
@@ -1183,19 +1165,19 @@ export function PreparationClient() {
 
   return (
     <TooltipProvider>
-      <div lang="bn" className="flex w-full min-w-0 flex-col gap-5">
-        {/* Bold, Minimal Top Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
+      <div lang="bn" className="flex w-full min-w-0 flex-col gap-3.5 sm:gap-5">
+        {/* Compact Single-Row Mobile / Airy Desktop Header */}
+        <header className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            <h1 className="font-display text-[22px] leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
               আমার প্রস্তুতি
             </h1>
             {counts && counts.all > 0 && (
-              <div className="inline-flex items-center gap-2.5 rounded-full border border-border/80 bg-surface-elevated px-3 py-1.5 text-xs font-bold text-foreground shadow-2xs tabular-nums">
+              <div className="inline-flex w-fit items-center gap-2 text-[11px] font-bold text-muted-foreground tabular-nums sm:gap-2.5 sm:rounded-full sm:border sm:border-border/75 sm:bg-surface-elevated sm:px-3.5 sm:py-1.5 sm:text-xs sm:text-foreground sm:shadow-2xs">
                 <Progress
                   value={completionPct}
                   label={`প্রস্তুতির অগ্রগতি ${completionPct}%`}
-                  className="h-1.5 w-12 bg-border/75"
+                  className="h-1.5 w-10 bg-border/65 sm:w-12"
                   indicatorClassName={
                     remainingCount === 0 ? "bg-success" : "bg-primary"
                   }
@@ -1208,39 +1190,42 @@ export function PreparationClient() {
             )}
           </div>
 
-          <Button onClick={() => openAddDialog()}>
+          <Button
+            onClick={() => openAddDialog()}
+            className="h-9 shrink-0 rounded-full px-3.5 text-xs font-bold shadow-xs sm:h-10 sm:px-5 sm:text-sm"
+          >
             <Plus data-icon="inline-start" aria-hidden="true" />
             যোগ করুন
           </Button>
         </header>
 
-        {/* Geometrically Unified Single Control Row (All rounded-xl, h-11) */}
+        {/* Compact Single-Row Mobile Segmented Bar / Airy Desktop Pill Bar */}
         <section
           aria-label="আমার প্রস্তুতি ফিল্টার"
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-2.5 sm:gap-3"
         >
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <div className="flex flex-wrap items-center gap-2">
-              <Tabs value={status} onValueChange={setStatus}>
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
+            <div className="order-1 flex min-w-0 items-center gap-2">
+              <Tabs value={status} onValueChange={setStatus} className="min-w-0">
                 <TabsList
                   aria-label="প্রস্তুতির অবস্থা"
-                  className="h-11 rounded-xl p-1 sm:rounded-xl"
+                  className="h-9 gap-0.5 rounded-full border border-border/65 bg-muted/65 p-1 sm:h-auto sm:gap-2 sm:border-0 sm:bg-transparent sm:p-0"
                 >
                   <TabsTrigger
                     value="active"
-                    className="h-9 rounded-lg px-4 text-sm font-extrabold"
+                    className="h-7 min-h-0 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-bold text-foreground/75 shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-2xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-bold data-active:text-accent-text sm:h-10 sm:bg-muted/75 sm:px-4 sm:text-sm sm:hover:bg-muted sm:data-[state=active]:border-primary/45 sm:data-[state=active]:bg-accent/70 sm:data-active:border-primary/45 sm:data-active:bg-accent/70"
                   >
                     বাকি{counts ? ` ${remainingCount}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="completed"
-                    className="h-9 rounded-lg px-4 text-sm font-extrabold"
+                    className="h-7 min-h-0 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-bold text-foreground/75 shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-2xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-bold data-active:text-accent-text sm:h-10 sm:bg-muted/75 sm:px-4 sm:text-sm sm:hover:bg-muted sm:data-[state=active]:border-primary/45 sm:data-[state=active]:bg-accent/70 sm:data-active:border-primary/45 sm:data-active:bg-accent/70"
                   >
                     সম্পন্ন{counts ? ` ${counts.completed}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="all"
-                    className="h-9 rounded-lg px-4 text-sm font-extrabold"
+                    className="h-7 min-h-0 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-bold text-foreground/75 shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-2xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-bold data-active:text-accent-text sm:h-10 sm:bg-muted/75 sm:px-4 sm:text-sm sm:hover:bg-muted sm:data-[state=active]:border-primary/45 sm:data-[state=active]:bg-accent/70 sm:data-active:border-primary/45 sm:data-active:bg-accent/70"
                   >
                     সব{counts ? ` ${counts.all}` : ""}
                   </TabsTrigger>
@@ -1254,7 +1239,7 @@ export function PreparationClient() {
                   pressed={pinnedOnly}
                   onPressedChange={setPinnedOnly}
                   aria-label="শুধু আজকের ফোকাস দেখুন"
-                  className="h-11 rounded-xl px-3.5 text-sm font-extrabold"
+                  className="hidden h-10 gap-1.5 rounded-full border-border/75 bg-surface-elevated px-4 text-sm font-bold shadow-2xs sm:inline-flex"
                 >
                   <Pin aria-hidden="true" />
                   ফোকাস {pinnedCount}
@@ -1262,54 +1247,96 @@ export function PreparationClient() {
               )}
             </div>
 
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <InputGroup className="h-11 flex-1 rounded-xl border-border bg-card shadow-2xs">
+            {(searchOpen || search) && (
+              <InputGroup className="order-3 h-9 w-full rounded-full border-border/80 bg-surface-elevated shadow-2xs sm:order-2 sm:ml-auto sm:h-10 sm:w-64">
                 <InputGroupAddon align="inline-start">
                   <Search aria-hidden="true" />
                 </InputGroupAddon>
                 <InputGroupInput
+                  ref={searchInputRef}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="বিষয়, পরীক্ষা বা নোট খুঁজুন…"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      setSearch("")
+                      setSearchOpen(false)
+                      syncUrl({ q: "" })
+                    }
+                  }}
+                  placeholder="বিষয় বা নোট খুঁজুন…"
                   aria-label="প্রস্তুতির তালিকায় খুঁজুন"
-                  className="text-sm font-semibold"
+                  className="text-sm font-medium"
                 />
-                {search && (
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-xs"
-                      aria-label="অনুসন্ধান মুছুন"
-                      onClick={() => {
-                        setSearch("")
-                        syncUrl({ q: "" })
-                      }}
-                    >
-                      <X aria-hidden="true" />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                )}
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    className="rounded-full"
+                    aria-label="অনুসন্ধান বন্ধ করুন"
+                    onClick={() => {
+                      setSearch("")
+                      setSearchOpen(false)
+                      syncUrl({ q: "" })
+                    }}
+                  >
+                    <X aria-hidden="true" />
+                  </InputGroupButton>
+                </InputGroupAddon>
               </InputGroup>
+            )}
+
+            <div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-3 sm:gap-2">
+              {!(searchOpen || search) && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="প্রস্তুতির তালিকায় খুঁজুন"
+                      onClick={() => {
+                        setSearchOpen(true)
+                        requestAnimationFrame(() =>
+                          searchInputRef.current?.focus()
+                        )
+                      }}
+                      className="size-9 rounded-full border-border/80 bg-surface-elevated text-muted-foreground shadow-2xs hover:border-primary/35 hover:text-foreground sm:size-10"
+                    >
+                      <Search aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>খুঁজুন</TooltipContent>
+                </Tooltip>
+              )}
 
               <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
                 <PopoverTrigger asChild>
                   <Button
                     type="button"
                     variant={activeFacetCount > 0 ? "outline-primary" : "outline"}
-                    className="h-11 rounded-xl px-4"
+                    className={cn(
+                      "h-9 rounded-full border-border/80 bg-surface-elevated font-bold shadow-2xs sm:h-10 sm:w-auto sm:px-4",
+                      activeFacetCount > 0 ? "gap-1.5 px-2.5" : "size-9 px-0"
+                    )}
                   >
                     <SlidersHorizontal
                       data-icon="inline-start"
                       aria-hidden="true"
                     />
-                    ফিল্টার
+                    <span className="sr-only sm:not-sr-only">ফিল্টার</span>
                     {activeFacetCount > 0 && (
-                      <Badge variant="default" className="tabular-nums">
+                      <Badge
+                        variant="default"
+                        className="size-4.5 justify-center p-0 text-[10px] tabular-nums sm:size-auto sm:px-2 sm:py-0.5 sm:text-[11px]"
+                      >
                         {activeFacetCount}
                       </Badge>
                     )}
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent align="end" className="w-80 p-4">
+                <PopoverContent
+                  align="end"
+                  className="w-[min(20rem,calc(100vw-2rem))] rounded-2xl p-4"
+                >
                   <PopoverHeader>
                     <PopoverTitle>প্রস্তুতি ফিল্টার</PopoverTitle>
                     <PopoverDescription>
@@ -1467,13 +1494,13 @@ export function PreparationClient() {
             {[1, 2, 3, 4].map((id) => (
               <Card
                 key={id}
-                className="gap-4 rounded-[22px] border-border/85 pt-5 shadow-xs"
+                className="gap-3.5 rounded-[24px] border-border/70 bg-surface-elevated pt-5 shadow-sm"
               >
                 <CardHeader className="px-5">
                   <div className="flex items-start gap-3.5">
-                    <Skeleton className="size-11 shrink-0 rounded-2xl" />
+                    <Skeleton className="size-11 shrink-0 rounded-full" />
                     <div className="flex flex-1 flex-col gap-2 pt-0.5">
-                      <Skeleton className="h-3.5 w-36 rounded-md" />
+                      <Skeleton className="h-3.5 w-36 rounded-full" />
                       <Skeleton className="h-5 w-4/5 rounded-md" />
                     </div>
                   </div>
@@ -1481,9 +1508,9 @@ export function PreparationClient() {
                 <CardContent className="px-5">
                   <Skeleton className="h-16 w-full rounded-2xl" />
                 </CardContent>
-                <CardFooter className="mt-auto justify-between border-t border-border/55 bg-transparent px-5 py-3.5">
-                  <Skeleton className="h-8 w-20 rounded-lg" />
-                  <Skeleton className="h-9 w-24 rounded-xl" />
+                <CardFooter className="mt-auto justify-between border-t-0 bg-transparent px-5 pt-0.5 pb-4">
+                  <Skeleton className="h-7 w-20 rounded-full" />
+                  <Skeleton className="h-9 w-24 rounded-full" />
                 </CardFooter>
               </Card>
             ))}
@@ -1504,7 +1531,7 @@ export function PreparationClient() {
             </AlertAction>
           </Alert>
         ) : !items.length ? (
-          <Card className="rounded-2xl">
+          <Card className="rounded-[24px] border-border/70 bg-surface-elevated shadow-sm">
             <CardContent className="py-6">
               <Empty>
                 <EmptyHeader>
@@ -1534,7 +1561,11 @@ export function PreparationClient() {
                 </EmptyHeader>
                 <EmptyContent>
                   <div className="flex flex-wrap items-center justify-center gap-2">
-                    <Button type="button" onClick={() => openAddDialog()}>
+                    <Button
+                      type="button"
+                      onClick={() => openAddDialog()}
+                      className="rounded-full px-5"
+                    >
                       <Plus data-icon="inline-start" aria-hidden="true" />
                       {activeKindMeta
                         ? `${activeKindMeta.label} যোগ করুন`
@@ -1545,6 +1576,7 @@ export function PreparationClient() {
                         type="button"
                         variant="outline"
                         onClick={() => setStatus("completed")}
+                        className="rounded-full px-5"
                       >
                         সম্পন্ন কাজ দেখুন ({counts.completed})
                       </Button>
@@ -1553,6 +1585,7 @@ export function PreparationClient() {
                         type="button"
                         variant="outline"
                         onClick={resetFilters}
+                        className="rounded-full px-5"
                       >
                         <FilterX data-icon="inline-start" aria-hidden="true" />
                         ফিল্টার রিসেট করুন
@@ -1581,7 +1614,7 @@ export function PreparationClient() {
                 </h2>
                 <Badge
                   variant="accent"
-                  className="rounded-md px-1.5 py-0 text-[11px] tabular-nums"
+                  className="rounded-full px-2 py-0 text-[11px] tabular-nums"
                 >
                   {pinnedItems.length}
                 </Badge>
@@ -1598,7 +1631,7 @@ export function PreparationClient() {
                 </h2>
                 <Badge
                   variant="secondary"
-                  className="rounded-md px-1.5 py-0 text-[11px] tabular-nums"
+                  className="rounded-full px-2 py-0 text-[11px] tabular-nums"
                 >
                   {regularItems.length}
                 </Badge>
