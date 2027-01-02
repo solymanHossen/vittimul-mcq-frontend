@@ -1954,7 +1954,7 @@ export function ExamRoomClient({
       className={cn(
         "min-w-0",
         isFullscreen
-          ? "fixed inset-0 z-50 overflow-y-auto bg-background px-4 py-5"
+          ? "fixed inset-0 z-50 overflow-y-auto bg-background p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-4 md:py-5"
           : "py-1 pb-10"
       )}
     >
@@ -1974,22 +1974,22 @@ export function ExamRoomClient({
             isFullscreen ? "top-0" : "top-16"
           )}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 md:flex-nowrap md:gap-3 md:px-6">
-            <div className="flex min-w-0 basis-full items-center justify-between gap-2 md:basis-auto md:flex-1 md:justify-start">
+          <div className="flex items-center justify-between gap-2 px-2 py-1.5 md:gap-3 md:px-6 md:py-2.5">
+            <div className="sr-only md:not-sr-only md:flex md:min-w-0 md:flex-1 md:items-center md:justify-start md:gap-2">
               <h1 className="min-w-0 font-display text-sm leading-snug font-extrabold tracking-tight text-foreground md:truncate md:font-bold">
                 {examTitle}
               </h1>
-              <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+              <span className="hidden shrink-0 text-xs font-semibold text-muted-foreground tabular-nums md:inline">
                 {answeredCount}/{questions.length}
               </span>
             </div>
 
-            <div className="flex basis-full items-center justify-between gap-1 md:basis-auto md:shrink-0 md:justify-end">
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-1 md:flex-none md:shrink-0 md:justify-end">
               {/* Quiet Borderless Timer */}
               <div
                 aria-label="Remaining time"
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-bold tabular-nums sm:text-sm",
+                  "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md px-1 text-sm font-extrabold tabular-nums md:h-8 md:px-2 md:font-bold",
                   isLowTime
                     ? "bg-destructive-subtle text-destructive-text"
                     : "text-foreground"
@@ -2008,6 +2008,10 @@ export function ExamRoomClient({
                 </span>
               </div>
 
+              <span className="shrink-0 text-sm font-bold text-muted-foreground tabular-nums md:hidden" aria-label={`${answeredCount} of ${questions.length} questions answered`}>
+                {answeredCount}/{questions.length}
+              </span>
+
               {/* Minimal Icon Filter Popover */}
               <Popover
                 open={filterPopoverOpen}
@@ -2021,7 +2025,7 @@ export function ExamRoomClient({
                     title="Filter & Jump to Question"
                     aria-label="Filter exam questions"
                     className={cn(
-                      "relative size-8 rounded-md",
+                      "relative size-11 shrink-0 rounded-lg md:size-8 md:rounded-md",
                       liveFilter !== "ALL"
                         ? "bg-accent text-accent-text hover:bg-accent"
                         : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -2040,6 +2044,18 @@ export function ExamRoomClient({
                   align="end"
                   className="w-72 gap-3 rounded-lg border border-border/70 bg-popover p-3.5 shadow-lg sm:w-80"
                 >
+                  <div className="space-y-3 border-b border-border/60 pb-3 md:hidden">
+                    <p className="text-base leading-relaxed font-extrabold text-pretty">{examTitle}</p>
+                    <p className="text-xs font-semibold text-muted-foreground">প্রতি প্রশ্ন +{formatCentiMarks(marksPerCorrectCenti)} · ভুল −{formatCentiMarks(negativeMarkCenti)}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ReadingComfortPopover compact />
+                      <Button type="button" size="sm" variant="outline" onClick={() => void toggleFullscreen()} className="min-h-11 rounded-lg font-bold">
+                        {isFullscreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+                        {isFullscreen ? "Leave expanded view" : "Expand exam view"}
+                      </Button>
+                      {selectedExamMode === "OMR" && <Button type="button" size="sm" variant="outline" onClick={() => setOmrSheetOpen(true)} className="min-h-11 rounded-lg"><Printer aria-hidden="true" />OMR sheet</Button>}
+                    </div>
+                  </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-sm font-bold text-foreground">
                       Filter Questions
@@ -2149,6 +2165,7 @@ export function ExamRoomClient({
                 </PopoverContent>
               </Popover>
 
+              <div className="hidden items-center gap-1 md:flex">
               <ReadingComfortPopover compact />
 
               <Button
@@ -2168,12 +2185,14 @@ export function ExamRoomClient({
                 )}
               </Button>
 
+              </div>
+
               <Button
                 type="button"
                 size="xs"
                 onClick={handleRequestSubmit}
                 disabled={submitting}
-                className="ml-1 h-8 rounded-md px-3.5 text-xs font-bold sm:text-sm"
+                className="ml-1 h-11 shrink-0 rounded-lg px-4 text-sm font-extrabold md:h-8 md:rounded-md md:px-3.5 md:font-bold"
               >
                 {submitting && <Spinner data-icon="inline-start" />}
                 {submitting ? "Submitting..." : "Submit"}
@@ -2202,7 +2221,7 @@ export function ExamRoomClient({
 
         {/* Dismissible Marking Scheme Notice Banner */}
         {!markingBannerDismissed && (
-          <div className="flex items-center justify-between gap-2 border-b border-warning/25 bg-warning-subtle/60 px-4 py-2 text-xs font-bold text-warning sm:px-6">
+          <div className="hidden items-center justify-between gap-2 border-b border-warning/25 bg-warning-subtle/60 px-4 py-2 text-xs font-bold text-warning md:flex md:px-6">
             <span className="flex items-center gap-2">
               <Bell className="size-3.5 shrink-0" aria-hidden="true" />
               <span>
@@ -2290,7 +2309,7 @@ export function ExamRoomClient({
                   id={`exam-question-${idx}`}
                   onClick={() => setActiveIdx(idx)}
                   onFocusCapture={() => setActiveIdx(idx)}
-                  className="scroll-mt-48 px-4 py-5 sm:px-6 sm:py-6 md:scroll-mt-28"
+                  className={cn("px-4 py-5 sm:px-6 sm:py-6 md:scroll-mt-28", isFullscreen ? "scroll-mt-20" : "scroll-mt-36")}
                 >
                   <div className="mb-3.5 flex items-start justify-between gap-3">
                     <h2
