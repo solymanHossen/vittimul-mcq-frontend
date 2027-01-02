@@ -20,6 +20,7 @@ import {
   ClipboardList,
   Database,
   FilterX,
+  Gauge,
   Layers,
   MoreHorizontal,
   Pencil,
@@ -61,7 +62,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
-  CardAction,
   CardContent,
   CardFooter,
   CardHeader,
@@ -683,58 +683,43 @@ export function PreparationClient() {
       <Card
         key={item.id}
         className={cn(
-          "relative gap-3 rounded-[22px] border-border/70 bg-surface-elevated pt-4 shadow-sm transition-[border-color,box-shadow] duration-200 md:gap-3.5 md:rounded-[24px] md:pt-5",
-          !unavailable && "hover:border-primary/30 hover:shadow-md",
+          "relative gap-2.5 rounded-[20px] border-border/75 bg-surface-elevated pt-3.5 shadow-sm transition-[border-color,box-shadow] duration-200",
+          !unavailable && "hover:border-primary/35 hover:shadow-md",
           item.pinned &&
             !item.completed &&
             !unavailable &&
-            "border-primary/35",
-          unavailable && "border-warning/30 bg-surface-elevated/80 shadow-none"
+            "border-primary/40",
+          unavailable && "border-warning/35 bg-surface-elevated/80 shadow-none"
         )}
       >
         {item.pinned && !item.completed && !unavailable && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-linear-to-r from-primary via-primary/70 to-primary/15"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-linear-to-r from-primary via-primary/75 to-primary/15"
           />
         )}
 
-        <CardHeader className="gap-x-2.5 px-3.5 md:gap-x-3 md:px-5">
-          <div className="flex min-w-0 items-start gap-3 md:gap-3.5">
-            <div
-              aria-hidden="true"
-              className={cn(
-                "flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors md:size-11",
-                unavailable
-                  ? KIND_TONE_STYLES.warning.icon
-                  : toneStyle.icon
-              )}
-            >
-              <Icon className="size-[18px] stroke-[1.9] md:size-5" />
-            </div>
-
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-none">
-                <span className="font-bold tracking-tight text-foreground/75">
-                  {details.label}
-                </span>
-
-                {subtitle && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="h-3 w-px shrink-0 bg-border"
-                    />
-                    <span className="font-medium text-muted-foreground wrap-anywhere">
-                      {subtitle}
-                    </span>
-                  </>
+        <CardHeader className="gap-2.5 px-3.5">
+          {/* Compact Icon + Contextual Status Row + Top-Right Circle Controls */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <div
+                aria-hidden="true"
+                className={cn(
+                  "flex size-9 shrink-0 items-center justify-center rounded-full border transition-colors",
+                  unavailable
+                    ? KIND_TONE_STYLES.warning.icon
+                    : toneStyle.icon
                 )}
+              >
+                <Icon className="size-4 stroke-[2.2]" />
+              </div>
 
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
                 {item.pinned && !item.completed && !unavailable && (
                   <Badge
                     variant="accent"
-                    className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-bold"
+                    className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-extrabold"
                   >
                     <Pin aria-hidden="true" />
                     ফোকাস
@@ -744,7 +729,7 @@ export function PreparationClient() {
                 {dateMeta && (
                   <Badge
                     variant={dateMeta.variant}
-                    className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-semibold"
+                    className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-extrabold"
                   >
                     <Calendar aria-hidden="true" />
                     {dateMeta.text}
@@ -754,7 +739,7 @@ export function PreparationClient() {
                 {item.completed && !unavailable && (
                   <Badge
                     variant="success"
-                    className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-bold"
+                    className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-extrabold"
                   >
                     <Check aria-hidden="true" />
                     সম্পন্ন
@@ -764,153 +749,179 @@ export function PreparationClient() {
                 {unavailable && (
                   <Badge
                     variant="warning"
-                    className="h-5 rounded-full border-transparent px-2 py-0 text-[11px] font-bold"
+                    className="h-5 rounded-full border-transparent px-2 py-0 text-[11px] font-extrabold"
                   >
                     উপলব্ধ নয়
                   </Badge>
                 )}
               </div>
+            </div>
 
-              <CardTitle
-                className={cn(
-                  "font-display text-[16px] leading-snug font-bold tracking-[-0.015em] text-pretty text-foreground wrap-anywhere md:text-[18px]",
-                  unavailable && "text-muted-foreground"
-                )}
-              >
-                {item.title}
-              </CardTitle>
+            <div className="-mr-1 flex shrink-0 items-center gap-0.5">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex size-8 items-center justify-center rounded-full transition-colors hover:bg-muted/60">
+                    <Checkbox
+                      checked={item.completed}
+                      disabled={busy || unavailable}
+                      onCheckedChange={(checked) =>
+                        update.mutate({
+                          id: item.id,
+                          patch: { completed: checked === true },
+                        })
+                      }
+                      className="size-5.5 rounded-full border-[1.75px] border-border bg-surface-elevated shadow-2xs transition-[border-color,background-color,box-shadow] duration-150 hover:border-primary/60 hover:bg-accent/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-checked:shadow-xs [&_[data-slot=checkbox-indicator]>svg]:size-3.5 [&_[data-slot=checkbox-indicator]>svg]:stroke-[2.6]"
+                      aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
+                    />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}
+                </TooltipContent>
+              </Tooltip>
+
+              {!unavailable && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={busy}
+                      className="size-8 min-h-8! rounded-full text-foreground/70 hover:bg-muted/70 hover:text-foreground"
+                      aria-label={`আরও অপশন: ${item.title}`}
+                    >
+                      <MoreHorizontal aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-52">
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          update.mutate({
+                            id: item.id,
+                            patch: { pinned: !item.pinned },
+                          })
+                        }
+                      >
+                        {item.pinned ? (
+                          <PinOff aria-hidden="true" />
+                        ) : (
+                          <Pin aria-hidden="true" />
+                        )}
+                        {item.pinned
+                          ? "ফোকাস থেকে সরান"
+                          : "আজকের ফোকাসে পিন করুন"}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                        <Pencil aria-hidden="true" />
+                        সম্পাদনা করুন
+                      </DropdownMenuItem>
+                      {item.kind === "PAPER" && live?.paperExamId && (
+                        <DropdownMenuItem asChild>
+                          <Link href={`/exams/${live.paperExamId}`}>
+                            <Target aria-hidden="true" />
+                            প্র্যাকটিস এক্সাম দিন
+                          </Link>
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          update.mutate({
+                            id: item.id,
+                            patch: { completed: !item.completed },
+                          })
+                        }
+                      >
+                        <RotateCcw aria-hidden="true" />
+                        {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন করুন"}
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem
+                        onSelect={() => remove.mutate(item.id)}
+                        variant="destructive"
+                      >
+                        <Trash2 aria-hidden="true" />
+                        তালিকা থেকে সরান
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
 
-          <CardAction className="-mr-1 flex items-center gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-muted/60 md:size-8">
-                  <Checkbox
-                    checked={item.completed}
-                    disabled={busy || unavailable}
-                    onCheckedChange={(checked) =>
-                      update.mutate({
-                        id: item.id,
-                        patch: { completed: checked === true },
-                      })
-                    }
-                    className="size-6 rounded-full border-[1.5px] border-border bg-surface-elevated shadow-2xs transition-[border-color,background-color,box-shadow] duration-150 hover:border-primary/55 hover:bg-accent/50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-checked:shadow-xs [&_[data-slot=checkbox-indicator]>svg]:size-3.5 [&_[data-slot=checkbox-indicator]>svg]:stroke-[2.5]"
-                    aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
-                  />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}
-              </TooltipContent>
-            </Tooltip>
+          {/* Full-Width High-Readability Bold Title & Context Line */}
+          <div className="flex min-w-0 flex-col gap-1">
+            <CardTitle
+              className={cn(
+                "font-display text-[15px] leading-snug font-extrabold tracking-[-0.015em] text-pretty text-foreground wrap-anywhere",
+                unavailable && "text-muted-foreground"
+              )}
+            >
+              {item.title}
+            </CardTitle>
 
-            {!unavailable && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={busy}
-                    className="size-9 min-h-9! rounded-full text-muted-foreground hover:bg-muted/70 hover:text-foreground md:size-8 md:min-h-8!"
-                    aria-label={`আরও অপশন: ${item.title}`}
-                  >
-                    <MoreHorizontal aria-hidden="true" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-52">
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        update.mutate({
-                          id: item.id,
-                          patch: { pinned: !item.pinned },
-                        })
-                      }
-                    >
-                      {item.pinned ? (
-                        <PinOff aria-hidden="true" />
-                      ) : (
-                        <Pin aria-hidden="true" />
-                      )}
-                      {item.pinned
-                        ? "ফোকাস থেকে সরান"
-                        : "আজকের ফোকাসে পিন করুন"}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => openEditDialog(item)}>
-                      <Pencil aria-hidden="true" />
-                      সম্পাদনা করুন
-                    </DropdownMenuItem>
-                    {item.kind === "PAPER" && live?.paperExamId && (
-                      <DropdownMenuItem asChild>
-                        <Link href={`/exams/${live.paperExamId}`}>
-                          <Target aria-hidden="true" />
-                          প্র্যাকটিস এক্সাম দিন
-                        </Link>
-                      </DropdownMenuItem>
-                    )}
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        update.mutate({
-                          id: item.id,
-                          patch: { completed: !item.completed },
-                        })
-                      }
-                    >
-                      <RotateCcw aria-hidden="true" />
-                      {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন করুন"}
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      onSelect={() => remove.mutate(item.id)}
-                      variant="destructive"
-                    >
-                      <Trash2 aria-hidden="true" />
-                      তালিকা থেকে সরান
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </CardAction>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-snug font-bold text-foreground/70">
+              <span className="shrink-0 text-foreground/85">
+                {details.label}
+              </span>
+              {subtitle && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="h-3 w-px shrink-0 bg-border"
+                  />
+                  <span className="min-w-0 truncate">{subtitle}</span>
+                </>
+              )}
+            </div>
+          </div>
         </CardHeader>
 
         {hasBodyContent && (
-          <CardContent className="flex flex-col gap-2.5 px-3.5 md:gap-3 md:px-5">
+          <CardContent className="flex flex-col gap-2 px-3.5">
             {(hasMastery || hasVideos) && (
-              <div className="flex flex-col gap-2 rounded-2xl border border-border/45 bg-muted/45 px-3.5 py-2.5 tabular-nums md:gap-2.5 md:px-4 md:py-3">
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+              <div className="flex flex-col gap-2 rounded-xl border border-border/55 bg-muted/45 px-3 py-2.5 tabular-nums">
+                <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
                   {hasMastery ? (
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-xs font-semibold text-muted-foreground">
-                        দক্ষতা
-                      </span>
-                      <span
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5",
+                        live!.masteryPercent! >= 70
+                          ? "text-success"
+                          : "text-foreground"
+                      )}
+                    >
+                      <Gauge
                         className={cn(
-                          "font-display text-sm font-extrabold",
+                          "size-3.5 shrink-0",
                           live!.masteryPercent! >= 70
                             ? "text-success"
-                            : "text-foreground"
+                            : "text-primary"
                         )}
-                      >
-                        {live!.masteryPercent}%
-                      </span>
-                    </div>
+                        aria-hidden="true"
+                      />
+                      <span>{live!.masteryPercent}% দক্ষতা</span>
+                    </span>
                   ) : (
-                    <span className="text-xs font-semibold text-muted-foreground">
-                      ভিডিও অগ্রগতি
+                    <span className="inline-flex items-center gap-1.5 text-foreground/80">
+                      <PlayCircle
+                        className="size-3.5 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <span>ভিডিও</span>
                     </span>
                   )}
 
                   {hasVideos && (
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1.5 text-xs font-bold",
+                        "inline-flex shrink-0 items-center gap-1",
                         allVideosWatched
                           ? "text-success"
-                          : "text-muted-foreground"
+                          : "text-foreground/80"
                       )}
                     >
                       {allVideosWatched ? (
@@ -926,7 +937,6 @@ export function PreparationClient() {
                       )}
                       <span>
                         {live!.videosWatched ?? 0}/{live!.videosTotal} ভিডিও
-                        {allVideosWatched ? " সম্পন্ন" : ""}
                       </span>
                     </span>
                   )}
@@ -936,7 +946,7 @@ export function PreparationClient() {
                   <Progress
                     value={live!.masteryPercent!}
                     label={`দক্ষতা ${live!.masteryPercent}%`}
-                    className="h-1.5 bg-border/60"
+                    className="h-1.5 bg-border/65"
                     indicatorClassName={
                       live!.masteryPercent! >= 70 ? "bg-success" : "bg-primary"
                     }
@@ -946,7 +956,7 @@ export function PreparationClient() {
                     value={live!.videosWatched ?? 0}
                     max={live!.videosTotal}
                     label={`ভিডিও ${live!.videosWatched ?? 0}/${live!.videosTotal}`}
-                    className="h-1.5 bg-border/60"
+                    className="h-1.5 bg-border/65"
                     indicatorClassName={
                       allVideosWatched ? "bg-success" : "bg-primary"
                     }
@@ -956,11 +966,11 @@ export function PreparationClient() {
             )}
 
             {hasReviewTelemetry && (
-              <div className="flex flex-col gap-2 rounded-2xl border border-border/45 bg-muted/45 px-4 py-3 tabular-nums">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+              <div className="flex flex-col gap-2 rounded-xl border border-border/55 bg-muted/45 px-3 py-2.5 tabular-nums">
+                <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1.5",
+                      "inline-flex min-w-0 items-center gap-1.5",
                       reviewAllDone ? "text-success" : "text-foreground"
                     )}
                   >
@@ -971,20 +981,20 @@ export function PreparationClient() {
                       />
                     ) : (
                       <Layers
-                        className="size-3.5 shrink-0 text-muted-foreground"
+                        className="size-3.5 shrink-0 text-primary"
                         aria-hidden="true"
                       />
                     )}
-                    <span>
+                    <span className="truncate">
                       {reviewRemaining > 0
                         ? `${reviewDue} বাকি · ${reviewNew} নতুন`
                         : reviewTotal > 0
-                          ? "সব কার্ড রিভিউ সম্পন্ন"
+                          ? "রিভিউ সম্পন্ন"
                           : "কার্ড নেই"}
                     </span>
                   </span>
                   {reviewTotal > 0 && (
-                    <span className="text-muted-foreground">
+                    <span className="shrink-0 text-foreground/75">
                       {reviewDone}/{reviewTotal}
                     </span>
                   )}
@@ -994,7 +1004,7 @@ export function PreparationClient() {
                     value={reviewDone}
                     max={reviewTotal}
                     label={`রিভিউ ${reviewDone}/${reviewTotal}`}
-                    className="h-1.5 bg-border/60"
+                    className="h-1.5 bg-border/65"
                     indicatorClassName={
                       reviewAllDone ? "bg-success" : "bg-primary"
                     }
@@ -1004,7 +1014,7 @@ export function PreparationClient() {
             )}
 
             {liveMetrics.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-border/45 bg-muted/45 px-4 py-2.5 text-xs font-semibold tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border/55 bg-muted/45 px-3 py-2 text-xs font-extrabold tabular-nums">
                 {liveMetrics.map((metric) => {
                   const MetricIcon = metric.icon
                   return (
@@ -1025,7 +1035,7 @@ export function PreparationClient() {
                         <MetricIcon
                           className={cn(
                             "size-3.5 shrink-0",
-                            metric.tone === "default" && "text-muted-foreground"
+                            metric.tone === "default" && "text-primary"
                           )}
                           aria-hidden="true"
                         />
@@ -1038,12 +1048,12 @@ export function PreparationClient() {
             )}
 
             {item.note && (
-              <div className="flex items-start gap-2.5 rounded-2xl border border-border/45 bg-muted/30 px-3.5 py-2.5 text-[13px] leading-relaxed font-medium text-foreground/90">
+              <div className="flex items-start gap-2 rounded-xl border border-border/50 bg-muted/35 px-3 py-2 text-xs leading-relaxed font-bold text-foreground/90">
                 <StickyNote
-                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                  className="mt-0.5 size-3.5 shrink-0 text-primary"
                   aria-hidden="true"
                 />
-                <span className="wrap-anywhere">{item.note}</span>
+                <span className="line-clamp-2 wrap-anywhere">{item.note}</span>
               </div>
             )}
 
@@ -1057,18 +1067,18 @@ export function PreparationClient() {
                     patch: { completed: true },
                   })
                 }
-                className="group/ready flex w-full items-center justify-between gap-3 rounded-2xl border border-success/25 bg-success-subtle/45 px-3.5 py-2.5 text-left text-xs font-bold text-success transition-[background-color,border-color] duration-150 hover:border-success/45 hover:bg-success-subtle/80 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+                className="group/ready flex w-full items-center justify-between gap-2 rounded-xl border border-success/30 bg-success-subtle/55 px-3 py-2 text-left text-[11.5px] font-extrabold text-success transition-[background-color,border-color] duration-150 hover:border-success/50 hover:bg-success-subtle/85 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
               >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success/15 text-success transition-colors group-hover/ready:bg-success group-hover/ready:text-primary-foreground">
-                    <Check className="size-3 stroke-[2.5]" aria-hidden="true" />
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-success/15 text-success transition-colors group-hover/ready:bg-success group-hover/ready:text-primary-foreground">
+                    <Check className="size-3 stroke-[2.6]" aria-hidden="true" />
                   </span>
                   <span className="leading-snug">
                     কাজটি হয়েছে — সম্পন্ন মার্ক করুন
                   </span>
                 </span>
                 <ArrowRight
-                  className="size-3.5 shrink-0 opacity-65 transition-transform duration-150 group-hover/ready:translate-x-0.5 group-hover/ready:opacity-100"
+                  className="size-3.5 shrink-0 opacity-75 transition-transform duration-150 group-hover/ready:translate-x-0.5 group-hover/ready:opacity-100"
                   aria-hidden="true"
                 />
               </button>
@@ -1076,38 +1086,44 @@ export function PreparationClient() {
           </CardContent>
         )}
 
-        <CardFooter className="mt-auto justify-between gap-3 border-t-0 bg-transparent px-3.5 pt-0.5 pb-3.5 md:px-5 md:pb-4">
+        <CardFooter className="mt-auto justify-between gap-2 border-t-0 bg-transparent px-3.5 pt-0.5 pb-3.5">
           {!unavailable && !item.completed ? (
-            <Toggle
-              variant="default"
-              size="sm"
-              pressed={item.pinned}
-              disabled={busy}
-              onPressedChange={(nextPinned) =>
-                update.mutate({
-                  id: item.id,
-                  patch: { pinned: nextPinned },
-                })
-              }
-              aria-label={
-                item.pinned
-                  ? `ফোকাস থেকে সরান: ${item.title}`
-                  : `আজকের ফোকাসে পিন করুন: ${item.title}`
-              }
-              className="h-9 gap-1.5 rounded-full border border-transparent px-3 text-xs font-semibold text-muted-foreground hover:bg-muted/70 hover:text-foreground aria-pressed:border-primary/20 aria-pressed:bg-accent aria-pressed:font-bold aria-pressed:text-accent-text data-[state=on]:border-primary/20 data-[state=on]:bg-accent data-[state=on]:font-bold data-[state=on]:text-accent-text md:h-8"
-            >
-              <Pin aria-hidden="true" />
-              {item.pinned ? "ফোকাসে আছে" : "ফোকাস"}
-            </Toggle>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Toggle
+                  variant="default"
+                  size="sm"
+                  pressed={item.pinned}
+                  disabled={busy}
+                  onPressedChange={(nextPinned) =>
+                    update.mutate({
+                      id: item.id,
+                      patch: { pinned: nextPinned },
+                    })
+                  }
+                  aria-label={
+                    item.pinned
+                      ? `ফোকাস থেকে সরান: ${item.title}`
+                      : `আজকের ফোকাসে পিন করুন: ${item.title}`
+                  }
+                  className="size-8 rounded-full border border-border/70 bg-muted/40 p-0 text-foreground/75 hover:border-primary/30 hover:bg-accent/60 hover:text-accent-text aria-pressed:border-primary/35 aria-pressed:bg-accent aria-pressed:text-accent-text data-[state=on]:border-primary/35 data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+                >
+                  <Pin className="size-3.5 stroke-[2.2]" aria-hidden="true" />
+                </Toggle>
+              </TooltipTrigger>
+              <TooltipContent>
+                {item.pinned ? "ফোকাস থেকে সরান" : "আজকের ফোকাসে পিন করুন"}
+              </TooltipContent>
+            </Tooltip>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground/75">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-foreground/85">
               {unavailable ? (
                 <>
                   <AlertCircle
                     className="size-4 shrink-0 text-warning"
                     aria-hidden="true"
                   />
-                  আইটেমটি আর পাওয়া যাচ্ছে না
+                  পাওয়া যাচ্ছে না
                 </>
               ) : (
                 <>
@@ -1128,7 +1144,7 @@ export function PreparationClient() {
               size="sm"
               disabled={busy}
               onClick={() => remove.mutate(item.id)}
-              className="h-9 min-h-9! rounded-full px-4"
+              className="h-8 min-h-8! rounded-full px-3 text-xs font-extrabold"
             >
               {remove.isPending && remove.variables === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -1143,7 +1159,7 @@ export function PreparationClient() {
               onClick={() => void launchDrill(item)}
               variant={item.completed ? "outline" : "default"}
               size="sm"
-              className="h-9 min-h-9! rounded-full px-4 shadow-2xs md:px-4.5"
+              className="h-8 min-h-8! rounded-full px-3.5 text-xs font-extrabold shadow-2xs"
             >
               {launchingId === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -1157,7 +1173,7 @@ export function PreparationClient() {
               asChild
               variant={hasResume || !item.completed ? "default" : "outline"}
               size="sm"
-              className="group/cta h-9 min-h-9! rounded-full px-4 shadow-2xs md:px-4.5"
+              className="group/cta h-8 min-h-8! rounded-full px-3.5 text-xs font-extrabold shadow-2xs"
             >
               <Link href={item.href}>
                 {primaryCtaLabel}
@@ -1183,22 +1199,17 @@ export function PreparationClient() {
           : "outline"
       }
       onClick={isMobile ? () => setFiltersOpen(true) : undefined}
-      className="relative size-11 shrink-0 rounded-full border-border/80 bg-surface-elevated p-0 font-bold shadow-2xs md:h-10 md:w-auto md:gap-2 md:px-4"
+      className="relative size-11 shrink-0 rounded-full border-border/80 bg-surface-elevated p-0 font-extrabold shadow-2xs"
     >
-      <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
-      <span className="sr-only md:not-sr-only">ফিল্টার</span>
-      {mobileActiveFilterCount > 0 && (
+      <SlidersHorizontal className="size-4.5" aria-hidden="true" />
+      <span className="sr-only">ফিল্টার</span>
+      {(isMobile ? mobileActiveFilterCount : activeFacetCount) > 0 && (
         <span
           aria-hidden="true"
-          className="absolute -top-1 -right-1 flex size-[18px] items-center justify-center rounded-full bg-primary text-[10px] font-extrabold text-primary-foreground tabular-nums shadow-xs ring-2 ring-background md:hidden"
+          className="absolute -top-1 -right-1 flex size-[18px] items-center justify-center rounded-full bg-primary text-[10px] font-extrabold text-primary-foreground tabular-nums shadow-xs ring-2 ring-background"
         >
-          {mobileActiveFilterCount}
+          {isMobile ? mobileActiveFilterCount : activeFacetCount}
         </span>
-      )}
-      {activeFacetCount > 0 && (
-        <Badge variant="default" className="hidden tabular-nums md:inline-flex">
-          {activeFacetCount}
-        </Badge>
       )}
     </Button>
   )
@@ -1264,47 +1275,16 @@ export function PreparationClient() {
 
   return (
     <TooltipProvider>
-      <div lang="bn" className="flex w-full min-w-0 flex-col gap-3 md:gap-5">
-        {/* Desktop Header (screen-reader only on mobile so mobile stays 1 ultra-clean line) */}
-        <header className="sr-only md:not-sr-only md:flex md:flex-wrap md:items-center md:justify-between md:gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-3xl leading-tight font-extrabold tracking-tight text-foreground">
-              আমার প্রস্তুতি
-            </h1>
-            {counts && counts.all > 0 && (
-              <div className="inline-flex items-center gap-2.5 rounded-full border border-border/75 bg-surface-elevated px-3.5 py-1.5 text-xs font-bold text-foreground shadow-2xs tabular-nums">
-                <Progress
-                  value={completionPct}
-                  label={`প্রস্তুতির অগ্রগতি ${completionPct}%`}
-                  className="h-1.5 w-12 bg-border/65"
-                  indicatorClassName={
-                    remainingCount === 0 ? "bg-success" : "bg-primary"
-                  }
-                />
-                <span>
-                  {counts.completed}/{counts.all} সম্পন্ন
-                </span>
-                <span className="text-muted-foreground">· {completionPct}%</span>
-              </div>
-            )}
-          </div>
+      <div lang="bn" className="flex w-full min-w-0 flex-col gap-3.5">
+        <h1 className="sr-only">আমার প্রস্তুতি</h1>
 
-          <Button
-            onClick={() => openAddDialog()}
-            className="h-10 rounded-full px-5 font-bold shadow-xs"
-          >
-            <Plus data-icon="inline-start" aria-hidden="true" />
-            যোগ করুন
-          </Button>
-        </header>
-
-        {/* Single-Line Mobile Command Bar / Airy Desktop Pill Bar */}
+        {/* Unified Single-Line Command Bar Across All Devices */}
         <section
           aria-label="আমার প্রস্তুতি ফিল্টার"
-          className="flex flex-col gap-2.5 md:gap-3"
+          className="flex flex-col gap-2.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 md:flex-none">
               <Tabs
                 value={status}
                 onValueChange={setStatus}
@@ -1312,41 +1292,44 @@ export function PreparationClient() {
               >
                 <TabsList
                   aria-label="প্রস্তুতির অবস্থা"
-                  className="h-11 w-full gap-1 rounded-full border border-border/70 bg-muted/70 p-1 md:h-auto md:w-fit md:gap-2 md:border-0 md:bg-transparent md:p-0"
+                  className="h-11 w-full gap-1 rounded-full border border-border/75 bg-muted/70 p-1 md:w-fit"
                 >
                   <TabsTrigger
                     value="active"
-                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-1.5 py-0 text-xs font-bold text-foreground/75 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-10 md:flex-none md:bg-muted/75 md:px-4 md:text-sm md:font-bold md:hover:bg-muted md:data-[state=active]:border-primary/45 md:data-[state=active]:bg-accent/70 md:data-[state=active]:font-bold md:data-[state=active]:shadow-2xs md:data-active:border-primary/45 md:data-active:bg-accent/70 md:data-active:font-bold"
+                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/30 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/30 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:flex-none md:px-4 md:text-[13px]"
                   >
                     বাকি{counts ? ` ${remainingCount}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="completed"
-                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-1.5 py-0 text-xs font-bold text-foreground/75 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-10 md:flex-none md:bg-muted/75 md:px-4 md:text-sm md:font-bold md:hover:bg-muted md:data-[state=active]:border-primary/45 md:data-[state=active]:bg-accent/70 md:data-[state=active]:font-bold md:data-[state=active]:shadow-2xs md:data-active:border-primary/45 md:data-active:bg-accent/70 md:data-active:font-bold"
+                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/30 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/30 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:flex-none md:px-4 md:text-[13px]"
                   >
                     সম্পন্ন{counts ? ` ${counts.completed}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="all"
-                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-1.5 py-0 text-xs font-bold text-foreground/75 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-10 md:flex-none md:bg-muted/75 md:px-4 md:text-sm md:font-bold md:hover:bg-muted md:data-[state=active]:border-primary/45 md:data-[state=active]:bg-accent/70 md:data-[state=active]:font-bold md:data-[state=active]:shadow-2xs md:data-active:border-primary/45 md:data-active:bg-accent/70 md:data-active:font-bold"
+                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/30 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/30 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:flex-none md:px-4 md:text-[13px]"
                   >
                     সব{counts ? ` ${counts.all}` : ""}
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
 
-              {pinnedCount > 0 && (
-                <Toggle
-                  variant="surface"
-                  size="lg"
-                  pressed={pinnedOnly}
-                  onPressedChange={setPinnedOnly}
-                  aria-label="শুধু আজকের ফোকাস দেখুন"
-                  className="hidden h-10 gap-1.5 rounded-full border-border/75 bg-surface-elevated px-4 text-sm font-bold shadow-2xs md:inline-flex"
-                >
-                  <Pin aria-hidden="true" />
-                  ফোকাস {pinnedCount}
-                </Toggle>
+              {counts && counts.all > 0 && (
+                <div className="hidden h-11 items-center gap-2.5 rounded-full border border-border/75 bg-surface-elevated px-3.5 text-xs font-extrabold text-foreground shadow-2xs tabular-nums lg:inline-flex">
+                  <Progress
+                    value={completionPct}
+                    label={`প্রস্তুতির অগ্রগতি ${completionPct}%`}
+                    className="h-1.5 w-12 bg-border/65"
+                    indicatorClassName={
+                      remainingCount === 0 ? "bg-success" : "bg-primary"
+                    }
+                  />
+                  <span>
+                    {counts.completed}/{counts.all}
+                  </span>
+                  <span className="text-foreground/70">{completionPct}%</span>
+                </div>
               )}
             </div>
 
@@ -1354,7 +1337,7 @@ export function PreparationClient() {
               {/* Desktop inline expandable search (on mobile, search lives inside the Filter Sheet) */}
               <div className="hidden items-center md:flex">
                 {searchOpen || search ? (
-                  <InputGroup className="h-10 w-64 rounded-full border-border/80 bg-surface-elevated shadow-2xs">
+                  <InputGroup className="h-11 w-64 rounded-full border-border/80 bg-surface-elevated shadow-2xs">
                     <InputGroupAddon align="inline-start">
                       <Search aria-hidden="true" />
                     </InputGroupAddon>
@@ -1371,7 +1354,7 @@ export function PreparationClient() {
                       }}
                       placeholder="বিষয় বা নোট খুঁজুন…"
                       aria-label="প্রস্তুতির তালিকায় খুঁজুন"
-                      className="text-sm font-medium"
+                      className="text-sm font-bold"
                     />
                     <InputGroupAddon align="inline-end">
                       <InputGroupButton
@@ -1402,9 +1385,9 @@ export function PreparationClient() {
                             searchInputRef.current?.focus()
                           )
                         }}
-                        className="size-10 rounded-full border-border/80 bg-surface-elevated text-muted-foreground shadow-2xs hover:border-primary/35 hover:text-foreground"
+                        className="size-11 rounded-full border-border/80 bg-surface-elevated text-foreground/80 shadow-2xs hover:border-primary/35 hover:text-foreground"
                       >
-                        <Search aria-hidden="true" />
+                        <Search className="size-4.5" aria-hidden="true" />
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>খুঁজুন</TooltipContent>
@@ -1451,15 +1434,20 @@ export function PreparationClient() {
                 </Popover>
               )}
 
-              {/* Mobile circular primary + button right on the single line */}
-              <Button
-                type="button"
-                onClick={() => openAddDialog()}
-                aria-label="নতুন প্রস্তুতি যোগ করুন"
-                className="size-11 shrink-0 rounded-full p-0 shadow-sm md:hidden"
-              >
-                <Plus className="size-5 stroke-[2.4]" aria-hidden="true" />
-              </Button>
+              {/* Unified Circular Primary + Button on Every Screen Size */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    onClick={() => openAddDialog()}
+                    aria-label="নতুন প্রস্তুতি যোগ করুন"
+                    className="size-11 shrink-0 rounded-full p-0 shadow-sm"
+                  >
+                    <Plus className="size-5 stroke-[2.5]" aria-hidden="true" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>নতুন প্রস্তুতি যোগ করুন</TooltipContent>
+              </Tooltip>
             </div>
           </div>
 
@@ -1627,33 +1615,37 @@ export function PreparationClient() {
           </Sheet>
         )}
 
-        {/* Main Modern 2-Column Card Grid */}
+        {/* Compact 4-Column Responsive Card Grid (1 → 2 → 3 → 4 cols) */}
         {list.isPending && !list.data ? (
           <div
             role="status"
             aria-label="প্রস্তুতির তালিকা লোড হচ্ছে"
-            className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2 lg:gap-5"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-3.5"
           >
             {[1, 2, 3, 4].map((id) => (
               <Card
                 key={id}
-                className="gap-3 rounded-[22px] border-border/70 bg-surface-elevated pt-4 shadow-sm md:gap-3.5 md:rounded-[24px] md:pt-5"
+                className="gap-2.5 rounded-[20px] border-border/75 bg-surface-elevated pt-3.5 shadow-sm"
               >
-                <CardHeader className="px-3.5 md:px-5">
-                  <div className="flex items-start gap-3 md:gap-3.5">
-                    <Skeleton className="size-10 shrink-0 rounded-full md:size-11" />
-                    <div className="flex flex-1 flex-col gap-2 pt-0.5">
-                      <Skeleton className="h-3.5 w-36 rounded-full" />
-                      <Skeleton className="h-5 w-4/5 rounded-md" />
+                <CardHeader className="gap-2.5 px-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="size-9 shrink-0 rounded-full" />
+                      <Skeleton className="h-5 w-14 rounded-full" />
                     </div>
+                    <Skeleton className="size-6 rounded-full" />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Skeleton className="h-4.5 w-4/5 rounded-md" />
+                    <Skeleton className="h-3.5 w-3/5 rounded-md" />
                   </div>
                 </CardHeader>
-                <CardContent className="px-3.5 md:px-5">
-                  <Skeleton className="h-16 w-full rounded-2xl" />
+                <CardContent className="px-3.5">
+                  <Skeleton className="h-13 w-full rounded-xl" />
                 </CardContent>
-                <CardFooter className="mt-auto justify-between border-t-0 bg-transparent px-3.5 pt-0.5 pb-3.5 md:px-5 md:pb-4">
-                  <Skeleton className="h-7 w-20 rounded-full" />
-                  <Skeleton className="h-9 w-24 rounded-full" />
+                <CardFooter className="mt-auto justify-between border-t-0 bg-transparent px-3.5 pt-0.5 pb-3.5">
+                  <Skeleton className="size-8 rounded-full" />
+                  <Skeleton className="h-8 w-20 rounded-full" />
                 </CardFooter>
               </Card>
             ))}
@@ -1752,34 +1744,34 @@ export function PreparationClient() {
                   className="size-4 text-accent-text"
                   aria-hidden="true"
                 />
-                <h2 className="font-display text-sm font-bold tracking-tight text-foreground md:text-base">
+                <h2 className="font-display text-sm font-extrabold tracking-tight text-foreground md:text-base">
                   আজকের ফোকাস
                 </h2>
                 <Badge
                   variant="accent"
-                  className="rounded-full px-2 py-0 text-[11px] tabular-nums"
+                  className="rounded-full px-2 py-0 text-[11px] font-extrabold tabular-nums"
                 >
                   {pinnedItems.length}
                 </Badge>
               </div>
-              <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2 lg:gap-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-3.5">
                 {pinnedItems.map(renderCard)}
               </div>
             </section>
 
             <section aria-label="বাকি কাজ" className="flex flex-col gap-2.5 md:gap-3.5">
               <div className="flex items-center gap-2">
-                <h2 className="font-display text-sm font-bold tracking-tight text-foreground md:text-base">
+                <h2 className="font-display text-sm font-extrabold tracking-tight text-foreground md:text-base">
                   বাকি কাজ
                 </h2>
                 <Badge
                   variant="secondary"
-                  className="rounded-full px-2 py-0 text-[11px] tabular-nums"
+                  className="rounded-full px-2 py-0 text-[11px] font-extrabold tabular-nums"
                 >
                   {regularItems.length}
                 </Badge>
               </div>
-              <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2 lg:gap-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-3.5">
                 {regularItems.map(renderCard)}
               </div>
             </section>
@@ -1788,7 +1780,7 @@ export function PreparationClient() {
           <section
             aria-label="আমার প্রস্তুতির তালিকা"
             className={cn(
-              "grid grid-cols-1 gap-3 transition-opacity md:gap-4 lg:grid-cols-2 lg:gap-5",
+              "grid grid-cols-1 gap-3 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-3.5",
               list.isFetching && "opacity-60"
             )}
           >

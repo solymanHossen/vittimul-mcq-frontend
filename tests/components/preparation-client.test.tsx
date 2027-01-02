@@ -365,7 +365,7 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
       "aria-valuenow",
       "41"
     )
-    expect(screen.getByText("1/1 ভিডিও সম্পন্ন")).toBeInTheDocument()
+    expect(screen.getByText("1/1 ভিডিও")).toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: /কাজটি হয়েছে — সম্পন্ন মার্ক করুন/i })
     ).toBeInTheDocument()
