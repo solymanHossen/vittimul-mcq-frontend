@@ -15,7 +15,9 @@ import {
   Layers,
   Pin,
   Plus,
+  Search,
   Target,
+  X,
 } from "lucide-react"
 import { toast } from "sonner"
 import api from "@/lib/api"
@@ -31,6 +33,14 @@ import { usePreparationSaved } from "@/components/platform/preparation-saved-con
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
 import { cn } from "@/lib/utils"
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 import {
   Dialog,
   DialogContent,
@@ -38,7 +48,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import {
   Field,
   FieldDescription,
@@ -47,6 +62,22 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item"
+import { PaginationBar } from "@/components/ui/pagination-bar"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import {
   Select,
   SelectContent,
   SelectGroup,
@@ -54,12 +85,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { FilterSearchInput } from "@/components/ui/filter-toolbar"
-import { PaginationBar } from "@/components/ui/pagination-bar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { Toggle } from "@/components/ui/toggle"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 type Kind = PreparationCreateInput["kind"]
 
@@ -269,87 +298,114 @@ export function AddPreparationDialog({
     showPlannerDetails || Boolean(targetDate) || Boolean(note)
 
   const renderPlannerOptions = () => (
-    <div className="flex flex-col gap-2.5">
+    <Collapsible
+      open={plannerExpanded}
+      onOpenChange={setShowPlannerDetails}
+      className="flex flex-col gap-2.5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            type="button"
-            size="xs"
-            variant={pinned ? "outline-primary" : "ghost"}
-            aria-pressed={pinned}
+        <div className="flex flex-wrap items-center gap-2">
+          <Toggle
+            variant="surface"
+            size="sm"
+            pressed={pinned}
+            onPressedChange={setPinned}
             disabled={create.isPending}
-            onClick={() => setPinned((prev) => !prev)}
-            className={cn(!pinned && "text-muted-foreground")}
           >
-            <Pin data-icon="inline-start" aria-hidden="true" />
+            <Pin aria-hidden="true" />
             ফোকাস
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant={targetDate === todayIso ? "outline-primary" : "ghost"}
-            disabled={create.isPending}
-            onClick={() =>
-              setTargetDate(targetDate === todayIso ? "" : todayIso)
+          </Toggle>
+          <ToggleGroup
+            type="single"
+            variant="surface"
+            size="sm"
+            value={
+              targetDate === todayIso
+                ? todayIso
+                : targetDate === tomorrowIso
+                  ? tomorrowIso
+                  : ""
             }
-          >
-            আজ
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant={targetDate === tomorrowIso ? "outline-primary" : "ghost"}
+            onValueChange={(value) => setTargetDate(value)}
             disabled={create.isPending}
-            onClick={() =>
-              setTargetDate(targetDate === tomorrowIso ? "" : tomorrowIso)
-            }
+            aria-label="দ্রুত তারিখ বাছুন"
           >
-            আগামীকাল
-          </Button>
+            <ToggleGroupItem value={todayIso}>আজ</ToggleGroupItem>
+            <ToggleGroupItem value={tomorrowIso}>আগামীকাল</ToggleGroupItem>
+          </ToggleGroup>
         </div>
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
-          onClick={() => setShowPlannerDetails((prev) => !prev)}
-          aria-expanded={plannerExpanded}
-          className="text-muted-foreground"
-        >
-          <Calendar data-icon="inline-start" aria-hidden="true" />
-          তারিখ ও নোট
-          <ChevronDown
-            data-icon="inline-end"
-            aria-hidden="true"
-            className={cn(
-              "transition-transform duration-150",
-              plannerExpanded && "rotate-180"
-            )}
-          />
-        </Button>
+
+        <CollapsibleTrigger asChild>
+          <Button type="button" variant="ghost" size="xs">
+            <Calendar data-icon="inline-start" aria-hidden="true" />
+            তারিখ ও নোট
+            <ChevronDown
+              data-icon="inline-end"
+              aria-hidden="true"
+              className={cn(
+                "transition-transform duration-150",
+                plannerExpanded && "rotate-180"
+              )}
+            />
+          </Button>
+        </CollapsibleTrigger>
       </div>
 
-      {plannerExpanded && (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <Input
-            type="date"
-            aria-label="লক্ষ্য তারিখ"
-            value={targetDate}
-            onChange={(e) => setTargetDate(e.target.value)}
-            disabled={create.isPending}
-            className="h-10 rounded-lg text-sm font-semibold"
-          />
-          <Input
-            maxLength={280}
-            aria-label="ব্যক্তিগত নোট"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            disabled={create.isPending}
-            placeholder="ছোট নোট (ঐচ্ছিক)"
-            className="h-10 rounded-lg text-sm"
-          />
-        </div>
+      <CollapsibleContent>
+        <FieldGroup className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="prep-add-date" className="sr-only">
+              লক্ষ্য তারিখ
+            </FieldLabel>
+            <Input
+              id="prep-add-date"
+              type="date"
+              value={targetDate}
+              onChange={(e) => setTargetDate(e.target.value)}
+              disabled={create.isPending}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="prep-add-note" className="sr-only">
+              ব্যক্তিগত নোট
+            </FieldLabel>
+            <Input
+              id="prep-add-note"
+              maxLength={280}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              disabled={create.isPending}
+              placeholder="ছোট নোট (ঐচ্ছিক)"
+            />
+          </Field>
+        </FieldGroup>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+
+  const renderSearchField = (placeholder: string, ariaLabel: string) => (
+    <InputGroup className="h-10 bg-surface-elevated">
+      <InputGroupAddon align="inline-start">
+        <Search aria-hidden="true" />
+      </InputGroupAddon>
+      <InputGroupInput
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+      />
+      {search && (
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            size="icon-xs"
+            aria-label="অনুসন্ধান মুছুন"
+            onClick={() => setSearch("")}
+          >
+            <X aria-hidden="true" />
+          </InputGroupButton>
+        </InputGroupAddon>
       )}
-    </div>
+    </InputGroup>
   )
 
   return (
@@ -364,13 +420,11 @@ export function AddPreparationDialog({
       }}
     >
       <DialogContent
-        className="max-h-11/12 overflow-y-auto rounded-xl p-5 sm:max-w-xl"
+        className="max-h-11/12 overflow-y-auto sm:max-w-xl"
         showCloseButton={!create.isPending}
       >
         <DialogHeader>
-          <DialogTitle className="font-display text-xl font-extrabold sm:text-2xl">
-            প্রস্তুতিতে যোগ করুন
-          </DialogTitle>
+          <DialogTitle>প্রস্তুতিতে যোগ করুন</DialogTitle>
           <DialogDescription>
             একবার বেছে রাখুন, পরে এখান থেকেই সরাসরি শুরু করুন।
           </DialogDescription>
@@ -378,6 +432,8 @@ export function AddPreparationDialog({
 
         <ToggleGroup
           type="single"
+          variant="surface"
+          size="lg"
           value={kind}
           onValueChange={(value) => {
             if (value) {
@@ -387,7 +443,7 @@ export function AddPreparationDialog({
             }
           }}
           aria-label="কী যোগ করবেন"
-          className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3"
+          className="grid w-full grid-cols-2 sm:grid-cols-3"
         >
           {KIND_OPTIONS.map((option) => {
             const Icon = option.icon
@@ -395,9 +451,9 @@ export function AddPreparationDialog({
               <ToggleGroupItem
                 key={option.value}
                 value={option.value}
-                className="flex h-10 w-full items-center justify-start gap-2 rounded-lg border border-border bg-surface-elevated px-3 text-sm font-bold text-muted-foreground hover:border-primary/35 hover:text-foreground data-[state=on]:border-primary/45 data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
+                className="w-full justify-start"
               >
-                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <Icon aria-hidden="true" />
                 <span className="truncate">{option.label}</span>
               </ToggleGroupItem>
             )
@@ -406,22 +462,21 @@ export function AddPreparationDialog({
 
         {error && (
           <Alert variant="destructive">
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                {error instanceof Error
-                  ? error.message
-                  : "তালিকা লোড করা যায়নি।"}
-              </span>
-              {picker.isError && (
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription>
+              {error instanceof Error ? error.message : "তালিকা লোড করা যায়নি।"}
+            </AlertDescription>
+            {picker.isError && (
+              <AlertAction>
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   onClick={() => void picker.refetch()}
                 >
                   আবার চেষ্টা করুন
                 </Button>
-              )}
-            </AlertDescription>
+              </AlertAction>
+            )}
           </Alert>
         )}
 
@@ -431,10 +486,7 @@ export function AddPreparationDialog({
               {kind === "MISTAKES" ? (
                 <>
                   <Field>
-                    <FieldLabel
-                      htmlFor="preparation-mistake-subject"
-                      className="font-bold"
-                    >
+                    <FieldLabel htmlFor="preparation-mistake-subject">
                       বিষয় (ঐচ্ছিক)
                     </FieldLabel>
                     <Select
@@ -444,7 +496,7 @@ export function AddPreparationDialog({
                     >
                       <SelectTrigger
                         id="preparation-mistake-subject"
-                        className="h-11 w-full rounded-lg text-sm font-bold"
+                        className="w-full"
                       >
                         <SelectValue />
                       </SelectTrigger>
@@ -463,10 +515,7 @@ export function AddPreparationDialog({
                     </Select>
                   </Field>
                   <Field>
-                    <FieldLabel
-                      htmlFor="preparation-count"
-                      className="font-bold"
-                    >
+                    <FieldLabel htmlFor="preparation-count">
                       প্রশ্নসংখ্যা
                     </FieldLabel>
                     <Input
@@ -479,19 +528,13 @@ export function AddPreparationDialog({
                       value={questionCount}
                       onChange={(event) => setQuestionCount(event.target.value)}
                       disabled={create.isPending}
-                      className="h-11 rounded-lg text-base font-extrabold tabular-nums"
                     />
                   </Field>
                 </>
               ) : (
                 <>
                   <Field>
-                    <FieldLabel
-                      htmlFor="preparation-subject"
-                      className="font-bold"
-                    >
-                      বিষয়
-                    </FieldLabel>
+                    <FieldLabel htmlFor="preparation-subject">বিষয়</FieldLabel>
                     <Select
                       value={subjectId}
                       onValueChange={(value) => {
@@ -506,7 +549,7 @@ export function AddPreparationDialog({
                     >
                       <SelectTrigger
                         id="preparation-subject"
-                        className="h-11 w-full rounded-lg text-sm font-bold"
+                        className="w-full"
                       >
                         <SelectValue
                           placeholder={
@@ -535,21 +578,13 @@ export function AddPreparationDialog({
                   </Field>
 
                   <Field>
-                    <FieldLabel
-                      htmlFor="preparation-topic"
-                      className="font-bold"
-                    >
-                      অধ্যায়
-                    </FieldLabel>
+                    <FieldLabel htmlFor="preparation-topic">অধ্যায়</FieldLabel>
                     <Select
                       value={topicId}
                       onValueChange={setTopicId}
                       disabled={!validSubject || create.isPending}
                     >
-                      <SelectTrigger
-                        id="preparation-topic"
-                        className="h-11 w-full rounded-lg text-sm font-semibold"
-                      >
+                      <SelectTrigger id="preparation-topic" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -568,10 +603,7 @@ export function AddPreparationDialog({
                   {kind === "PRACTICE" && (
                     <div className="grid grid-cols-2 gap-3">
                       <Field>
-                        <FieldLabel
-                          htmlFor="preparation-count"
-                          className="font-bold"
-                        >
+                        <FieldLabel htmlFor="preparation-count">
                           প্রশ্নসংখ্যা
                         </FieldLabel>
                         <Input
@@ -587,20 +619,13 @@ export function AddPreparationDialog({
                           }
                           disabled={create.isPending}
                           aria-describedby="preparation-count-help"
-                          className="h-11 rounded-lg text-base font-extrabold tabular-nums"
                         />
-                        <FieldDescription
-                          id="preparation-count-help"
-                          className="text-xs"
-                        >
+                        <FieldDescription id="preparation-count-help">
                           প্রতি সেশনে ১–১০০টি প্রশ্ন।
                         </FieldDescription>
                       </Field>
                       <Field>
-                        <FieldLabel
-                          htmlFor="preparation-difficulty"
-                          className="font-bold"
-                        >
+                        <FieldLabel htmlFor="preparation-difficulty">
                           কঠিনতা
                         </FieldLabel>
                         <Select
@@ -610,7 +635,7 @@ export function AddPreparationDialog({
                         >
                           <SelectTrigger
                             id="preparation-difficulty"
-                            className="h-11 w-full rounded-lg text-sm font-semibold"
+                            className="w-full"
                           >
                             <SelectValue />
                           </SelectTrigger>
@@ -634,14 +659,13 @@ export function AddPreparationDialog({
 
             <Button
               type="submit"
-              size="lg"
               disabled={
                 create.isPending ||
                 (kind === "MISTAKES"
                   ? !validCount
                   : !validSubject || (kind === "PRACTICE" && !validCount))
               }
-              className="w-full font-extrabold"
+              className="w-full"
             >
               {create.isPending ? (
                 <Spinner data-icon="inline-start" />
@@ -656,80 +680,79 @@ export function AddPreparationDialog({
         {kind === "EXAM" && (
           <div className="flex flex-col gap-3">
             {renderPlannerOptions()}
-            <FilterSearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder="পরীক্ষার নাম খুঁজুন"
-              ariaLabel="প্রস্তুতিতে পরীক্ষার নাম খুঁজুন"
-              className="h-11 rounded-lg"
-            />
+            {renderSearchField(
+              "পরীক্ষার নাম খুঁজুন",
+              "প্রস্তুতিতে পরীক্ষার নাম খুঁজুন"
+            )}
             {exams.isPending ? (
-              <div
-                role="status"
-                aria-label="পরীক্ষা লোড হচ্ছে"
-                className="flex flex-col gap-2 py-2"
-              >
+              <ItemGroup role="status" aria-label="পরীক্ষা লোড হচ্ছে">
                 {[1, 2, 3].map((idx) => (
-                  <Skeleton key={idx} className="h-16 rounded-xl" />
+                  <Item key={idx} variant="outline" size="sm">
+                    <ItemContent>
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-3 w-1/3" />
+                    </ItemContent>
+                    <ItemActions>
+                      <Skeleton className="size-9" />
+                    </ItemActions>
+                  </Item>
                 ))}
-              </div>
+              </ItemGroup>
             ) : exams.isSuccess && !exams.data.exams.length ? (
-              <p className="py-6 text-center text-sm font-semibold text-muted-foreground">
-                কোনো পরীক্ষা পাওয়া যায়নি।
-              </p>
+              <Empty className="py-6">
+                <EmptyHeader>
+                  <EmptyTitle>কোনো পরীক্ষা পাওয়া যায়নি</EmptyTitle>
+                  <EmptyDescription>
+                    অন্য নাম দিয়ে খুঁজে দেখুন।
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ItemGroup>
                 {(exams.data?.exams ?? []).map((exam) => {
                   const alreadySaved = Boolean(
                     savedCtx?.isActiveSaved({ kind: "EXAM", examId: exam.id })
                   )
                   return (
-                    <li
-                      key={exam.id}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/30"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm leading-snug font-bold text-pretty text-foreground sm:text-base">
+                    <Item key={exam.id} variant="outline" size="sm">
+                      <ItemContent>
+                        <ItemTitle className="text-sm sm:text-base">
                           {exam.title}
-                        </p>
-                        <p className="mt-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                        </ItemTitle>
+                        <ItemDescription className="tabular-nums">
                           {exam.questionCount ?? exam.questionIds.length} প্রশ্ন
                           · {exam.durationMin} মিনিট
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant={alreadySaved ? "outline" : "outline-primary"}
-                        size="icon"
-                        disabled={create.isPending || alreadySaved}
-                        onClick={() =>
-                          create.mutate({
-                            kind: "EXAM",
-                            examId: exam.id,
-                            ...plannerMeta,
-                          })
-                        }
-                        aria-label={
-                          alreadySaved
-                            ? `রাখা হয়েছে: ${exam.title}`
-                            : `যোগ করুন: ${exam.title}`
-                        }
-                        className={cn(
-                          "size-10 shrink-0 rounded-lg",
-                          alreadySaved &&
-                            "border-success/40 bg-success-subtle text-success disabled:opacity-100"
-                        )}
-                      >
+                        </ItemDescription>
+                      </ItemContent>
+                      <ItemActions>
                         {alreadySaved ? (
-                          <Check aria-hidden="true" />
+                          <Badge variant="success">
+                            <Check aria-hidden="true" />
+                            রাখা হয়েছে
+                          </Badge>
                         ) : (
-                          <Plus aria-hidden="true" />
+                          <Button
+                            type="button"
+                            variant="outline-primary"
+                            size="icon-sm"
+                            disabled={create.isPending}
+                            onClick={() =>
+                              create.mutate({
+                                kind: "EXAM",
+                                examId: exam.id,
+                                ...plannerMeta,
+                              })
+                            }
+                            aria-label={`যোগ করুন: ${exam.title}`}
+                          >
+                            <Plus aria-hidden="true" />
+                          </Button>
                         )}
-                      </Button>
-                    </li>
+                      </ItemActions>
+                    </Item>
                   )
                 })}
-              </ul>
+              </ItemGroup>
             )}
             <PaginationBar
               pagination={exams.data?.pagination}
@@ -742,80 +765,79 @@ export function AddPreparationDialog({
         {kind === "PAPER" && (
           <div className="flex flex-col gap-3">
             {renderPlannerOptions()}
-            <FilterSearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder="বিগত সালের প্রশ্নপত্র খুঁজুন"
-              ariaLabel="প্রশ্নব্যাংকের প্রশ্নপত্র খুঁজুন"
-              className="h-11 rounded-lg"
-            />
+            {renderSearchField(
+              "বিগত সালের প্রশ্নপত্র খুঁজুন",
+              "প্রশ্নব্যাংকের প্রশ্নপত্র খুঁজুন"
+            )}
             {papers.isPending ? (
-              <div
-                role="status"
-                aria-label="প্রশ্নপত্র লোড হচ্ছে"
-                className="flex flex-col gap-2 py-2"
-              >
+              <ItemGroup role="status" aria-label="প্রশ্নপত্র লোড হচ্ছে">
                 {[1, 2, 3].map((idx) => (
-                  <Skeleton key={idx} className="h-16 rounded-xl" />
+                  <Item key={idx} variant="outline" size="sm">
+                    <ItemContent>
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-3 w-1/3" />
+                    </ItemContent>
+                    <ItemActions>
+                      <Skeleton className="size-9" />
+                    </ItemActions>
+                  </Item>
                 ))}
-              </div>
+              </ItemGroup>
             ) : papers.isSuccess && !papers.data.papers.length ? (
-              <p className="py-6 text-center text-sm font-semibold text-muted-foreground">
-                কোনো প্রশ্নপত্র পাওয়া যায়নি।
-              </p>
+              <Empty className="py-6">
+                <EmptyHeader>
+                  <EmptyTitle>কোনো প্রশ্নপত্র পাওয়া যায়নি</EmptyTitle>
+                  <EmptyDescription>
+                    অন্য নাম বা সাল দিয়ে খুঁজে দেখুন।
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ItemGroup>
                 {(papers.data?.papers ?? []).map((paper) => {
                   const alreadySaved = Boolean(
                     savedCtx?.isActiveSaved({ kind: "PAPER", paperId: paper.id })
                   )
                   return (
-                    <li
-                      key={paper.id}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/30"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm leading-snug font-bold text-pretty text-foreground sm:text-base">
+                    <Item key={paper.id} variant="outline" size="sm">
+                      <ItemContent>
+                        <ItemTitle className="text-sm sm:text-base">
                           {paper.title}
-                        </p>
-                        <p className="mt-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                        </ItemTitle>
+                        <ItemDescription className="tabular-nums">
                           {paper.folderName} · {paper.questionCount} প্রশ্ন ·{" "}
                           {paper.year}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant={alreadySaved ? "outline" : "outline-primary"}
-                        size="icon"
-                        disabled={create.isPending || alreadySaved}
-                        onClick={() =>
-                          create.mutate({
-                            kind: "PAPER",
-                            paperId: paper.id,
-                            ...plannerMeta,
-                          })
-                        }
-                        aria-label={
-                          alreadySaved
-                            ? `রাখা হয়েছে: ${paper.title}`
-                            : `যোগ করুন: ${paper.title}`
-                        }
-                        className={cn(
-                          "size-10 shrink-0 rounded-lg",
-                          alreadySaved &&
-                            "border-success/40 bg-success-subtle text-success disabled:opacity-100"
-                        )}
-                      >
+                        </ItemDescription>
+                      </ItemContent>
+                      <ItemActions>
                         {alreadySaved ? (
-                          <Check aria-hidden="true" />
+                          <Badge variant="success">
+                            <Check aria-hidden="true" />
+                            রাখা হয়েছে
+                          </Badge>
                         ) : (
-                          <Plus aria-hidden="true" />
+                          <Button
+                            type="button"
+                            variant="outline-primary"
+                            size="icon-sm"
+                            disabled={create.isPending}
+                            onClick={() =>
+                              create.mutate({
+                                kind: "PAPER",
+                                paperId: paper.id,
+                                ...plannerMeta,
+                              })
+                            }
+                            aria-label={`যোগ করুন: ${paper.title}`}
+                          >
+                            <Plus aria-hidden="true" />
+                          </Button>
                         )}
-                      </Button>
-                    </li>
+                      </ItemActions>
+                    </Item>
                   )
                 })}
-              </ul>
+              </ItemGroup>
             )}
             <PaginationBar
               pagination={papers.data?.pagination}
@@ -829,73 +851,80 @@ export function AddPreparationDialog({
           <div className="flex flex-col gap-3">
             {renderPlannerOptions()}
             {decks.isPending ? (
-              <div
-                role="status"
-                aria-label="প্রশ্নের সেট লোড হচ্ছে"
-                className="flex flex-col gap-2 py-2"
-              >
+              <ItemGroup role="status" aria-label="প্রশ্নের সেট লোড হচ্ছে">
                 {[1, 2, 3].map((idx) => (
-                  <Skeleton key={idx} className="h-14 rounded-xl" />
+                  <Item key={idx} variant="outline" size="sm">
+                    <ItemContent>
+                      <Skeleton className="h-4 w-2/3" />
+                      <Skeleton className="h-3 w-1/4" />
+                    </ItemContent>
+                    <ItemActions>
+                      <Skeleton className="size-9" />
+                    </ItemActions>
+                  </Item>
                 ))}
-              </div>
+              </ItemGroup>
             ) : decks.isSuccess && !decks.data.decks.length ? (
-              <p className="py-4 text-center text-sm font-semibold text-muted-foreground">
-                পছন্দের প্রশ্ন দিয়ে আগে একটি সেট তৈরি করুন।
-              </p>
+              <Empty className="py-6">
+                <EmptyHeader>
+                  <EmptyTitle>কোনো প্রশ্নের সেট নেই</EmptyTitle>
+                  <EmptyDescription>
+                    পছন্দের প্রশ্ন দিয়ে আগে একটি সেট তৈরি করুন।
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             ) : (
-              <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
-                {(decks.data?.decks ?? []).map((deck) => {
-                  const alreadySaved = Boolean(
-                    savedCtx?.isActiveSaved({ kind: "REVIEW", deckId: deck.id })
-                  )
-                  return (
-                    <li
-                      key={deck.id}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/30"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold wrap-anywhere text-foreground sm:text-base">
-                          {deck.name}
-                        </p>
-                        <p className="mt-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
-                          {deck.totalCards}টি কার্ড
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant={alreadySaved ? "outline" : "outline-primary"}
-                        size="icon"
-                        disabled={create.isPending || alreadySaved}
-                        onClick={() =>
-                          create.mutate({
-                            kind: "REVIEW",
-                            deckId: deck.id,
-                            ...plannerMeta,
-                          })
-                        }
-                        aria-label={
-                          alreadySaved
-                            ? `রাখা হয়েছে: ${deck.name}`
-                            : `যোগ করুন: ${deck.name}`
-                        }
-                        className={cn(
-                          "size-10 shrink-0 rounded-lg",
-                          alreadySaved &&
-                            "border-success/40 bg-success-subtle text-success disabled:opacity-100"
-                        )}
-                      >
-                        {alreadySaved ? (
-                          <Check aria-hidden="true" />
-                        ) : (
-                          <Plus aria-hidden="true" />
-                        )}
-                      </Button>
-                    </li>
-                  )
-                })}
-              </ul>
+              <ScrollArea className="max-h-72">
+                <ItemGroup>
+                  {(decks.data?.decks ?? []).map((deck) => {
+                    const alreadySaved = Boolean(
+                      savedCtx?.isActiveSaved({
+                        kind: "REVIEW",
+                        deckId: deck.id,
+                      })
+                    )
+                    return (
+                      <Item key={deck.id} variant="outline" size="sm">
+                        <ItemContent>
+                          <ItemTitle className="text-sm sm:text-base">
+                            {deck.name}
+                          </ItemTitle>
+                          <ItemDescription className="tabular-nums">
+                            {deck.totalCards}টি কার্ড
+                          </ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
+                          {alreadySaved ? (
+                            <Badge variant="success">
+                              <Check aria-hidden="true" />
+                              রাখা হয়েছে
+                            </Badge>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="outline-primary"
+                              size="icon-sm"
+                              disabled={create.isPending}
+                              onClick={() =>
+                                create.mutate({
+                                  kind: "REVIEW",
+                                  deckId: deck.id,
+                                  ...plannerMeta,
+                                })
+                              }
+                              aria-label={`যোগ করুন: ${deck.name}`}
+                            >
+                              <Plus aria-hidden="true" />
+                            </Button>
+                          )}
+                        </ItemActions>
+                      </Item>
+                    )
+                  })}
+                </ItemGroup>
+              </ScrollArea>
             )}
-            <Button asChild variant="outline" className="w-full font-bold">
+            <Button asChild variant="outline" className="w-full">
               <Link href="/practice">
                 প্রশ্নের সেট তৈরি বা সাজান
                 <ArrowUpRight data-icon="inline-end" aria-hidden="true" />

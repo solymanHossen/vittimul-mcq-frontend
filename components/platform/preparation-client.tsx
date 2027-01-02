@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useRef, useState } from "react"
+import { Fragment, useCallback, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
@@ -25,8 +25,11 @@ import {
   PinOff,
   Plus,
   RotateCcw,
+  Search,
+  SlidersHorizontal,
   Target,
   Trash2,
+  X,
 } from "lucide-react"
 import { toast } from "sonner"
 import api from "@/lib/api"
@@ -43,9 +46,22 @@ import type {
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
 import { cn } from "@/lib/utils"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -72,15 +88,32 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import {
-  FilterField,
-  FilterPopover,
-  FilterSearchInput,
-  FilterToolbar,
-  type ActiveFilterChip,
-} from "@/components/ui/filter-toolbar"
 import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemSeparator,
+  ItemTitle,
+} from "@/components/ui/item"
 import { PaginationBar } from "@/components/ui/pagination-bar"
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { Progress } from "@/components/ui/progress"
 import {
   Select,
@@ -93,8 +126,16 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Toggle } from "@/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { AddPreparationDialog } from "@/components/platform/preparation-dialog"
 
 export const PREPARATION_KINDS = {
@@ -135,29 +176,24 @@ function getLocalDateIso(offsetDays = 0): string {
 function getTargetDateLabel(
   iso: string | null,
   completed: boolean
-): { text: string; tone: "overdue" | "today" | "upcoming" } | null {
+): { text: string; variant: "warning" | "accent" | "outline" } | null {
   if (!iso) return null
   const todayIso = getLocalDateIso(0)
   const tomorrowIso = getLocalDateIso(1)
-  if (iso === todayIso) return { text: "আজ", tone: "today" }
-  if (iso === tomorrowIso) return { text: "আগামীকাল", tone: "upcoming" }
+  if (iso === todayIso) return { text: "আজ", variant: "accent" }
+  if (iso === tomorrowIso) return { text: "আগামীকাল", variant: "outline" }
   if (!completed && iso < todayIso) {
-    return { text: `মেয়াদোত্তীর্ণ (${iso})`, tone: "overdue" }
+    return { text: `মেয়াদোত্তীর্ণ (${iso})`, variant: "warning" }
   }
-  return { text: iso, tone: "upcoming" }
+  return { text: iso, variant: "outline" }
 }
 
-function getLiveSummary(
-  item: PreparationItem,
-  nowMs: number
-): { text: string; tone: "default" | "accent" | "success" | "warning" | "destructive" } | null {
+function getLiveSummary(item: PreparationItem, nowMs: number): string | null {
   const live = item.live
   if (!live) return null
 
   if (item.kind === "EXAM") {
-    if (live.inProgressAttemptId) {
-      return { text: "চলমান পরীক্ষা", tone: "accent" }
-    }
+    if (live.inProgressAttemptId) return "চলমান পরীক্ষা"
     if ((live.attemptCount ?? 0) > 0) {
       const scorePart =
         live.bestScoreCenti !== null && live.bestScoreCenti !== undefined
@@ -165,13 +201,10 @@ function getLiveSummary(
           : live.hasSealedResult
             ? " · ফলাফল অপেক্ষমাণ"
             : ""
-      return { text: `Taken ${live.attemptCount}×${scorePart}`, tone: "default" }
+      return `Taken ${live.attemptCount}×${scorePart}`
     }
     if (typeof live.startsAtMs === "number" && live.startsAtMs > nowMs) {
-      return {
-        text: `শুরু: ${new Date(live.startsAtMs).toLocaleDateString()}`,
-        tone: "warning",
-      }
+      return `শুরু: ${new Date(live.startsAtMs).toLocaleDateString()}`
     }
     return null
   }
@@ -184,48 +217,30 @@ function getLiveSummary(
     if (typeof live.videosTotal === "number" && live.videosTotal > 0) {
       parts.push(`${live.videosWatched ?? 0}/${live.videosTotal} ভিডিও`)
     }
-    if (!parts.length) return null
-    const allDone =
-      (live.masteryPercent ?? 0) >= 70 ||
-      (typeof live.videosTotal === "number" &&
-        live.videosTotal > 0 &&
-        (live.videosWatched ?? 0) >= live.videosTotal)
-    return { text: parts.join(" · "), tone: allDone ? "success" : "accent" }
+    return parts.length ? parts.join(" · ") : null
   }
 
   if (item.kind === "PRACTICE") {
-    if (typeof live.masteryPercent !== "number") return null
-    return {
-      text: `${live.masteryPercent}% দক্ষতা`,
-      tone: live.masteryPercent >= 70 ? "success" : "accent",
-    }
+    return typeof live.masteryPercent === "number"
+      ? `${live.masteryPercent}% দক্ষতা`
+      : null
   }
 
   if (item.kind === "REVIEW" && typeof live.totalCards === "number") {
     if ((live.dueCards ?? 0) > 0 || (live.newCards ?? 0) > 0) {
-      return {
-        text: `${live.dueCards ?? 0} বাকি · ${live.newCards ?? 0} নতুন`,
-        tone: "default",
-      }
+      return `${live.dueCards ?? 0} বাকি · ${live.newCards ?? 0} নতুন`
     }
-    return {
-      text: live.totalCards > 0 ? "সব কার্ড রিভিউ সম্পন্ন" : "কার্ড নেই",
-      tone: live.totalCards > 0 ? "success" : "default",
-    }
+    return live.totalCards > 0 ? "সব কার্ড রিভিউ সম্পন্ন" : "কার্ড নেই"
   }
 
   if (item.kind === "PAPER" && live.isRead) {
-    return { text: "পড়া হয়েছে", tone: "success" }
+    return "পড়া হয়েছে"
   }
 
   if (item.kind === "MISTAKES" && typeof live.mistakeCount === "number") {
-    return {
-      text:
-        live.mistakeCount > 0
-          ? `${live.mistakeCount}টি ভুল প্রশ্ন বাকি`
-          : "কোনো ভুল বাকি নেই",
-      tone: live.mistakeCount > 0 ? "destructive" : "success",
-    }
+    return live.mistakeCount > 0
+      ? `${live.mistakeCount}টি ভুল প্রশ্ন বাকি`
+      : "কোনো ভুল বাকি নেই"
   }
 
   return null
@@ -513,32 +528,6 @@ export function PreparationClient() {
     kind !== "ALL" ? PREPARATION_KINDS[kind as PreparationKind] : null
   const activeFacetCount = (kind !== "ALL" ? 1 : 0) + (pinnedOnly ? 1 : 0)
 
-  const chips: ActiveFilterChip[] = []
-  if (kind !== "ALL" && activeKindMeta) {
-    chips.push({
-      key: "kind",
-      label: `ধরন: ${activeKindMeta.label}`,
-      onClear: () => setKind("ALL"),
-    })
-  }
-  if (pinnedOnly) {
-    chips.push({
-      key: "pinned",
-      label: "আজকের ফোকাস",
-      onClear: () => setPinnedOnly(false),
-    })
-  }
-  if (debouncedSearch) {
-    chips.push({
-      key: "search",
-      label: `খুঁজুন: “${debouncedSearch}”`,
-      onClear: () => {
-        setSearch("")
-        syncUrl({ q: "" })
-      },
-    })
-  }
-
   const resetFilters = () => {
     setKindState("ALL")
     setStatusState("active")
@@ -554,6 +543,9 @@ export function PreparationClient() {
     pinnedOnly ||
     Boolean(debouncedSearch)
 
+  const hasChipFilters =
+    kind !== "ALL" || pinnedOnly || Boolean(debouncedSearch)
+
   const items = list.data?.items ?? []
   const shouldGroupPinned =
     status === "active" &&
@@ -568,10 +560,10 @@ export function PreparationClient() {
     ? items.filter((item) => !item.pinned || item.completed)
     : items
 
-  const renderRow = (
-    item: PreparationItem,
-    HeadingTag: "h2" | "h3" = "h2"
-  ) => {
+  const todayIso = getLocalDateIso(0)
+  const tomorrowIso = getLocalDateIso(1)
+
+  const renderItem = (item: PreparationItem, index: number, total: number) => {
     const details = PREPARATION_KINDS[item.kind]
     const Icon = details.icon
     const unavailable = item.available === false
@@ -594,123 +586,74 @@ export function PreparationClient() {
           ? `রিভিউ (${live!.dueCards})`
           : details.action
 
+    const metaParts = [details.label, item.subtitle, liveSummary].filter(
+      Boolean
+    )
+
     return (
-      <li
-        key={item.id}
-        className={cn(
-          "flex flex-col gap-3 px-4 py-4 transition-colors duration-150 hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5",
-          item.pinned && !item.completed && "bg-accent/15 hover:bg-accent/25"
-        )}
-      >
-        <div className="flex min-w-0 flex-1 items-start gap-3.5">
-          <Checkbox
-            checked={item.completed}
-            disabled={busy || unavailable}
-            onCheckedChange={(checked) =>
-              update.mutate({
-                id: item.id,
-                patch: { completed: checked === true },
-              })
-            }
-            aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
-            className="mt-1 size-5 shrink-0 rounded-md"
-          />
+      <Fragment key={item.id}>
+        <Item
+          variant={item.pinned && !item.completed ? "muted" : "default"}
+          className="items-start sm:items-center"
+        >
+          <ItemMedia>
+            <Checkbox
+              checked={item.completed}
+              disabled={busy || unavailable}
+              onCheckedChange={(checked) =>
+                update.mutate({
+                  id: item.id,
+                  patch: { completed: checked === true },
+                })
+              }
+              aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
+            />
+          </ItemMedia>
 
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            {/* Title */}
-            <div className="flex items-start gap-2">
-              <HeadingTag
-                className={cn(
-                  "font-display text-base leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg",
-                  (item.completed || unavailable) && "text-muted-foreground",
-                  item.completed && !unavailable && "line-through"
-                )}
-              >
-                {item.title}
-              </HeadingTag>
+          <ItemContent>
+            <ItemTitle
+              className={cn(
+                "w-full flex-wrap",
+                (item.completed || unavailable) && "text-muted-foreground",
+                item.completed && !unavailable && "line-through"
+              )}
+            >
+              <span className="wrap-anywhere">{item.title}</span>
               {item.pinned && !item.completed && (
-                <Pin
-                  className="mt-1 size-3.5 shrink-0 text-primary"
-                  aria-label="আজকের ফোকাস"
-                />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Badge variant="accent">
+                      <Pin aria-hidden="true" />
+                      ফোকাস
+                    </Badge>
+                  </TooltipTrigger>
+                  <TooltipContent>আজকের ফোকাসে পিন করা</TooltipContent>
+                </Tooltip>
               )}
-            </div>
-
-            {/* Quiet inline meta line */}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
-              <span className="inline-flex items-center gap-1 text-foreground/80">
-                <Icon className="size-3.5 text-primary" aria-hidden="true" />
-                {details.label}
-              </span>
-
-              {item.subtitle && (
-                <>
-                  <span aria-hidden="true" className="opacity-45">
-                    ·
-                  </span>
-                  <span>{item.subtitle}</span>
-                </>
-              )}
-
-              {liveSummary && (
-                <>
-                  <span aria-hidden="true" className="opacity-45">
-                    ·
-                  </span>
-                  <span
-                    className={cn(
-                      "font-bold",
-                      liveSummary.tone === "success" && "text-success",
-                      liveSummary.tone === "accent" && "text-accent-text",
-                      liveSummary.tone === "warning" && "text-warning",
-                      liveSummary.tone === "destructive" &&
-                        "text-destructive-text",
-                      liveSummary.tone === "default" && "text-foreground"
-                    )}
-                  >
-                    {liveSummary.text}
-                  </span>
-                </>
-              )}
-
               {dateMeta && (
-                <>
-                  <span aria-hidden="true" className="opacity-45">
-                    ·
-                  </span>
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 font-bold",
-                      dateMeta.tone === "overdue" && "text-warning",
-                      dateMeta.tone === "today" && "text-accent-text"
-                    )}
-                  >
-                    <Calendar className="size-3" aria-hidden="true" />
-                    {dateMeta.text}
-                  </span>
-                </>
-              )}
-
-              {unavailable && (
-                <Badge variant="warning" className="rounded-md px-1.5 py-0">
-                  উপলব্ধ নয়
+                <Badge variant={dateMeta.variant}>
+                  <Calendar aria-hidden="true" />
+                  {dateMeta.text}
                 </Badge>
               )}
-            </div>
+              {unavailable && <Badge variant="warning">উপলব্ধ নয়</Badge>}
+            </ItemTitle>
 
-            {/* Personal Note (quiet single line, no heavy box) */}
+            <ItemDescription className="tabular-nums">
+              {metaParts.join(" · ")}
+            </ItemDescription>
+
             {item.note && (
-              <p className="mt-0.5 text-sm font-medium wrap-anywhere text-muted-foreground">
+              <ItemDescription className="text-foreground">
                 {item.note}
-              </p>
+              </ItemDescription>
             )}
 
-            {/* Ready-to-complete 1-click prompt */}
             {live?.readyToComplete && !item.completed && !unavailable && (
               <div className="pt-1">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline-primary"
                   size="xs"
                   disabled={busy}
                   onClick={() =>
@@ -719,641 +662,758 @@ export function PreparationClient() {
                       patch: { completed: true },
                     })
                   }
-                  className="h-7 bg-success-subtle px-2.5 text-xs font-bold text-success hover:bg-success-subtle/80 hover:text-success"
                 >
                   <Check data-icon="inline-start" aria-hidden="true" />
                   কাজটি হয়েছে — সম্পন্ন মার্ক করুন
                 </Button>
               </div>
             )}
-          </div>
-        </div>
+          </ItemContent>
 
-        {/* Minimal Row Action: 1 primary CTA + 1 overflow menu */}
-        <div className="flex shrink-0 items-center justify-end gap-1.5 pl-8 sm:pl-0">
-          {unavailable ? (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={busy}
-              onClick={() => remove.mutate(item.id)}
-              className="flex-1 rounded-lg sm:flex-none"
-            >
-              {remove.isPending && remove.variables === item.id ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Trash2 data-icon="inline-start" aria-hidden="true" />
-              )}
-              তালিকা থেকে সরান
-            </Button>
-          ) : item.kind === "PRACTICE" || item.kind === "MISTAKES" ? (
-            <Button
-              disabled={launchingId !== null || busy}
-              onClick={() => void launchDrill(item)}
-              variant="outline"
-              size="sm"
-              className="flex-1 rounded-lg sm:flex-none"
-            >
-              {launchingId === item.id ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Icon data-icon="inline-start" aria-hidden="true" />
-              )}
-              {primaryCtaLabel}
-            </Button>
-          ) : (
-            <Button
-              asChild
-              variant={hasResume ? "default" : "outline"}
-              size="sm"
-              className="flex-1 rounded-lg sm:flex-none"
-            >
-              <Link href={item.href}>
+          <ItemActions className="w-full justify-end sm:w-auto">
+            {unavailable ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={busy}
+                onClick={() => remove.mutate(item.id)}
+                className="flex-1 sm:flex-none"
+              >
+                {remove.isPending && remove.variables === item.id ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Trash2 data-icon="inline-start" aria-hidden="true" />
+                )}
+                তালিকা থেকে সরান
+              </Button>
+            ) : item.kind === "PRACTICE" || item.kind === "MISTAKES" ? (
+              <Button
+                disabled={launchingId !== null || busy}
+                onClick={() => void launchDrill(item)}
+                variant="outline"
+                size="sm"
+                className="flex-1 sm:flex-none"
+              >
+                {launchingId === item.id ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Icon data-icon="inline-start" aria-hidden="true" />
+                )}
                 {primaryCtaLabel}
-                <ArrowRight data-icon="inline-end" aria-hidden="true" />
-              </Link>
-            </Button>
-          )}
+              </Button>
+            ) : (
+              <Button
+                asChild
+                variant={hasResume ? "default" : "outline"}
+                size="sm"
+                className="flex-1 sm:flex-none"
+              >
+                <Link href={item.href}>
+                  {primaryCtaLabel}
+                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
 
-          {!unavailable && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={busy}
-                  aria-label={`আরও অপশন: ${item.title}`}
-                  className="rounded-lg text-muted-foreground"
-                >
-                  <MoreHorizontal aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      update.mutate({
-                        id: item.id,
-                        patch: { pinned: !item.pinned },
-                      })
-                    }
+            {!unavailable && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={busy}
+                    aria-label={`আরও অপশন: ${item.title}`}
                   >
-                    {item.pinned ? (
-                      <PinOff aria-hidden="true" />
-                    ) : (
-                      <Pin aria-hidden="true" />
-                    )}
-                    {item.pinned
-                      ? "ফোকাস থেকে সরান"
-                      : "আজকের ফোকাসে পিন করুন"}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => openEditDialog(item)}>
-                    <Pencil aria-hidden="true" />
-                    সম্পাদনা করুন
-                  </DropdownMenuItem>
-                  {item.kind === "PAPER" && live?.paperExamId && (
-                    <DropdownMenuItem asChild>
-                      <Link href={`/exams/${live.paperExamId}`}>
-                        <Target aria-hidden="true" />
-                        প্র্যাকটিস এক্সাম দিন
-                      </Link>
+                    <MoreHorizontal aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        update.mutate({
+                          id: item.id,
+                          patch: { pinned: !item.pinned },
+                        })
+                      }
+                    >
+                      {item.pinned ? (
+                        <PinOff aria-hidden="true" />
+                      ) : (
+                        <Pin aria-hidden="true" />
+                      )}
+                      {item.pinned
+                        ? "ফোকাস থেকে সরান"
+                        : "আজকের ফোকাসে পিন করুন"}
                     </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      update.mutate({
-                        id: item.id,
-                        patch: { completed: !item.completed },
-                      })
-                    }
-                  >
-                    <RotateCcw aria-hidden="true" />
-                    {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন করুন"}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onSelect={() => remove.mutate(item.id)}
-                    className="text-destructive-text"
-                  >
-                    <Trash2 aria-hidden="true" />
-                    তালিকা থেকে সরান
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-      </li>
+                    <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                      <Pencil aria-hidden="true" />
+                      সম্পাদনা করুন
+                    </DropdownMenuItem>
+                    {item.kind === "PAPER" && live?.paperExamId && (
+                      <DropdownMenuItem asChild>
+                        <Link href={`/exams/${live.paperExamId}`}>
+                          <Target aria-hidden="true" />
+                          প্র্যাকটিস এক্সাম দিন
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        update.mutate({
+                          id: item.id,
+                          patch: { completed: !item.completed },
+                        })
+                      }
+                    >
+                      <RotateCcw aria-hidden="true" />
+                      {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন করুন"}
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      onSelect={() => remove.mutate(item.id)}
+                      variant="destructive"
+                    >
+                      <Trash2 aria-hidden="true" />
+                      তালিকা থেকে সরান
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </ItemActions>
+        </Item>
+        {index < total - 1 && <ItemSeparator className="my-0" />}
+      </Fragment>
     )
   }
 
   return (
-    <div lang="bn" className="flex w-full min-w-0 flex-col gap-5">
-      {/* Minimal Header + Inline Progress */}
-      <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
-              আমার প্রস্তুতি
-            </h1>
-            {counts && counts.all > 0 ? (
-              <div
-                aria-live="polite"
-                className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold text-muted-foreground tabular-nums"
-              >
-                <span>
-                  <strong className="font-extrabold text-foreground">
-                    {remainingCount}
-                  </strong>{" "}
-                  বাকি
-                </span>
-                <span aria-hidden="true" className="opacity-45">
-                  ·
-                </span>
-                <span>
-                  <strong className="font-extrabold text-success">
-                    {counts.completed}
-                  </strong>{" "}
-                  সম্পন্ন ({completionPct}%)
-                </span>
-                {counts.completed > 0 && (
-                  <>
-                    <span aria-hidden="true" className="opacity-45">
-                      ·
-                    </span>
-                    <button
-                      type="button"
-                      disabled={clearCompleted.isPending}
-                      onClick={() => clearCompleted.mutate()}
-                      className="inline-flex items-center gap-1 font-bold text-muted-foreground transition-colors hover:text-destructive-text disabled:opacity-50"
-                    >
-                      সম্পন্নগুলো সরান
-                    </button>
-                  </>
-                )}
-              </div>
-            ) : (
-              <p className="text-sm font-semibold text-muted-foreground">
-                পড়া, পরীক্ষা, অনুশীলন ও প্রশ্নব্যাংক—সব প্রস্তুতি এক জায়গায়।
-              </p>
-            )}
-          </div>
-
-          <Button
-            onClick={() => openAddDialog()}
-            className="min-h-10 rounded-xl px-4 font-extrabold"
-          >
-            <Plus data-icon="inline-start" aria-hidden="true" />
-            যোগ করুন
-          </Button>
-        </div>
-
-        {counts && counts.all > 0 && (
-          <Progress
-            value={completionPct}
-            label="প্রস্তুতি সম্পন্ন হওয়ার হার"
-            className="h-1"
-            indicatorClassName={
-              completionPct >= 100 ? "bg-success" : "bg-primary"
-            }
-          />
-        )}
-      </header>
-
-      {/* Borderless, Minimal Control Bar */}
-      <FilterToolbar
-        aria-label="আমার প্রস্তুতি ফিল্টার"
-        chips={chips}
-        onResetAll={resetFilters}
-        resetLabel="সব মুছুন"
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <Tabs value={status} onValueChange={setStatus}>
-            <TabsList
-              variant="line"
-              aria-label="প্রস্তুতির অবস্থা"
-              className="border-b-0"
-            >
-              <TabsTrigger value="active" className="px-3 py-2 text-sm font-bold">
-                <span>বাকি</span>
-                {counts && (
-                  <span className="text-xs opacity-70 tabular-nums">
-                    {remainingCount}
-                  </span>
-                )}
-              </TabsTrigger>
-              <TabsTrigger
-                value="completed"
-                className="px-3 py-2 text-sm font-bold"
-              >
-                <span>সম্পন্ন</span>
-                {counts && (
-                  <span className="text-xs opacity-70 tabular-nums">
-                    {counts.completed}
-                  </span>
-                )}
-              </TabsTrigger>
-              <TabsTrigger value="all" className="px-3 py-2 text-sm font-bold">
-                <span>সব</span>
-                {counts && (
-                  <span className="text-xs opacity-70 tabular-nums">
-                    {counts.all}
-                  </span>
-                )}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          {pinnedCount > 0 && (
-            <Button
-              type="button"
-              variant={pinnedOnly ? "outline-primary" : "ghost"}
-              size="xs"
-              aria-pressed={pinnedOnly}
-              onClick={() => setPinnedOnly(!pinnedOnly)}
-              className="h-8 rounded-lg px-2.5 text-xs font-bold tabular-nums"
-            >
-              <Pin data-icon="inline-start" aria-hidden="true" />
-              ফোকাস ({pinnedCount})
-            </Button>
-          )}
-        </div>
-
-        <div className="flex flex-1 items-center gap-2 sm:justify-end xl:max-w-md">
-          <FilterSearchInput
-            value={search}
-            onChange={(value) => setSearch(value)}
-            placeholder="খুঁজুন…"
-            ariaLabel="প্রস্তুতির তালিকায় খুঁজুন"
-            className="h-10 rounded-lg"
-          />
-
-          <FilterPopover
-            open={filtersOpen}
-            onOpenChange={setFiltersOpen}
-            activeCount={activeFacetCount}
-            title="প্রস্তুতি ফিল্টার"
-            buttonLabel="ফিল্টার"
-            clearLabel="সব মুছুন"
-            className="h-10 rounded-lg px-3"
-            onClear={() => {
-              setKindState("ALL")
-              setPinnedOnlyState(false)
-              syncUrl({ kind: "ALL", pinnedOnly: false })
-            }}
-          >
-            <FilterField label="কাজের ধরন">
-              <ToggleGroup
-                type="single"
-                value={kind}
-                onValueChange={(next) => {
-                  if (next) {
-                    setKind(next)
-                    setFiltersOpen(false)
-                  }
-                }}
-                aria-label="প্রস্তুতির ধরন"
-                className="grid w-full grid-cols-2 gap-1.5"
-              >
-                {kindOptions.map((option) => {
-                  const Icon = option.icon
-                  return (
-                    <ToggleGroupItem
-                      key={option.value}
-                      value={option.value}
-                      className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-elevated px-2.5 text-xs font-bold text-muted-foreground hover:border-primary/35 hover:text-foreground data-[state=on]:border-primary/45 data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
-                    >
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{option.label}</span>
-                      </span>
-                      {typeof option.count === "number" && (
-                        <span className="shrink-0 text-xs font-extrabold opacity-75 tabular-nums">
-                          {option.count}
-                        </span>
-                      )}
-                    </ToggleGroupItem>
-                  )
-                })}
-              </ToggleGroup>
-            </FilterField>
-
-            <Separator />
-
-            <FilterField label="অগ্রাধিকার">
-              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated px-3 py-2 text-sm font-bold text-foreground">
-                <span className="inline-flex items-center gap-2">
-                  <Pin className="size-4 text-primary" aria-hidden="true" />
-                  <span>শুধু আজকের ফোকাস</span>
-                </span>
-                <Checkbox
-                  checked={pinnedOnly}
-                  onCheckedChange={(checked) => setPinnedOnly(checked === true)}
-                />
-              </label>
-            </FilterField>
-          </FilterPopover>
-        </div>
-      </FilterToolbar>
-
-      {/* Main Content */}
-      {list.isPending && !list.data ? (
-        <div
-          role="status"
-          aria-label="প্রস্তুতির তালিকা লোড হচ্ছে"
-          className="flex flex-col divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card"
-        >
-          {[1, 2, 3].map((id) => (
-            <div key={id} className="p-4 sm:p-5">
-              <Skeleton className="h-5 w-2/3 rounded-md" />
-              <Skeleton className="mt-2 h-4 w-1/3 rounded-md" />
-            </div>
-          ))}
-        </div>
-      ) : list.isError ? (
-        <Alert variant="destructive">
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-            <span>{errorMessage(list.error)}</span>
-            <Button variant="outline" onClick={() => void list.refetch()}>
-              আবার চেষ্টা করুন
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : !items.length ? (
-        <Empty className="rounded-xl border border-border bg-card px-6 py-12">
-          <EmptyHeader className="max-w-sm">
-            <EmptyMedia
-              variant="icon"
-              className="mb-1 size-10 rounded-lg bg-muted text-muted-foreground"
-            >
-              {activeKindMeta ? (
-                <activeKindMeta.icon aria-hidden="true" />
-              ) : (
-                <ClipboardList aria-hidden="true" />
-              )}
-            </EmptyMedia>
-            <EmptyTitle className="font-display text-lg font-extrabold text-foreground">
-              {counts?.all
-                ? activeKindMeta
-                  ? `“${activeKindMeta.label}” তালিকায় কোনো কাজ নেই`
-                  : "এখানে কোনো কাজ নেই"
-                : "আপনার প্রস্তুতি তালিকা ফাঁকা"}
-            </EmptyTitle>
-            <EmptyDescription className="text-sm font-medium text-muted-foreground">
-              {counts?.all
-                ? "নতুন কাজ যোগ করুন অথবা অন্য ফিল্টার দেখুন।"
-                : "পড়া, পরীক্ষা বা অনুশীলন যোগ করে আজকের পরিকল্পনা শুরু করুন।"}
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <Button
-                type="button"
-                onClick={() => openAddDialog()}
-                className="font-extrabold"
-              >
-                <Plus data-icon="inline-start" aria-hidden="true" />
-                {activeKindMeta ? `${activeKindMeta.label} যোগ করুন` : "যোগ করুন"}
-              </Button>
-              {counts?.all && hasFiltersActive ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={resetFilters}
-                  className="font-bold text-muted-foreground"
+    <TooltipProvider>
+      <div lang="bn" className="flex w-full min-w-0 flex-col gap-5">
+        {/* Clean Header + Inline Progress */}
+        <header className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-1.5">
+              <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
+                আমার প্রস্তুতি
+              </h1>
+              {counts && counts.all > 0 ? (
+                <div
+                  aria-live="polite"
+                  className="flex flex-wrap items-center gap-2 tabular-nums"
                 >
-                  <FilterX data-icon="inline-start" aria-hidden="true" />
-                  ফিল্টার রিসেট করুন
-                </Button>
-              ) : null}
-            </div>
-          </EmptyContent>
-        </Empty>
-      ) : shouldGroupPinned ? (
-        <div
-          className={cn(
-            "flex flex-col gap-5 transition-opacity",
-            list.isFetching && "opacity-60"
-          )}
-        >
-          <section aria-label="আজকের ফোকাস" className="flex flex-col gap-2">
-            <h2 className="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
-              <Pin className="size-3.5 text-primary" aria-hidden="true" />
-              আজকের ফোকাস ({pinnedItems.length})
-            </h2>
-            <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
-              {pinnedItems.map((item) => renderRow(item, "h3"))}
-            </ul>
-          </section>
-
-          <section aria-label="অন্যান্য প্রস্তুতি" className="flex flex-col gap-2">
-            <h2 className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
-              বাকি কাজ ({regularItems.length})
-            </h2>
-            <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
-              {regularItems.map((item) => renderRow(item, "h3"))}
-            </ul>
-          </section>
-        </div>
-      ) : (
-        <section
-          aria-label="আমার প্রস্তুতির তালিকা"
-          className={cn("transition-opacity", list.isFetching && "opacity-60")}
-        >
-          <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
-            {items.map((item) => renderRow(item, "h2"))}
-          </ul>
-        </section>
-      )}
-
-      {!list.isError && (
-        <PaginationBar
-          pagination={list.data?.pagination}
-          onPageChange={setPage}
-          loading={list.isFetching}
-        />
-      )}
-
-      {/* Edit Planner / Practice Config Dialog */}
-      <Dialog
-        open={editingItem !== null}
-        onOpenChange={(open) => {
-          if (!open && !update.isPending) setEditingItem(null)
-        }}
-      >
-        <DialogContent className="rounded-xl sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-display text-xl font-extrabold">
-              প্রস্তুতি সম্পাদনা করুন
-            </DialogTitle>
-            <DialogDescription className="text-sm font-medium">
-              {editingItem?.title}
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={(e) => void saveEditDialog(e)}
-            className="flex flex-col gap-4"
-          >
-            <FieldGroup className="gap-4">
-              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-muted/35 px-3.5 py-2.5 text-sm font-bold">
-                <span className="inline-flex items-center gap-2">
-                  <Pin className="size-4 text-primary" aria-hidden="true" />
-                  আজকের ফোকাসে পিন করুন
-                </span>
-                <Checkbox
-                  checked={editPinned}
-                  onCheckedChange={(v) => setEditPinned(Boolean(v))}
-                />
-              </label>
-
-              <Field>
-                <FieldLabel htmlFor="prep-edit-date" className="font-bold">
-                  লক্ষ্য তারিখ (ঐচ্ছিক)
-                </FieldLabel>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant={
-                      editTargetDate === getLocalDateIso(0)
-                        ? "default"
-                        : "outline"
-                    }
-                    onClick={() => setEditTargetDate(getLocalDateIso(0))}
-                  >
-                    আজ
-                  </Button>
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant={
-                      editTargetDate === getLocalDateIso(1)
-                        ? "default"
-                        : "outline"
-                    }
-                    onClick={() => setEditTargetDate(getLocalDateIso(1))}
-                  >
-                    আগামীকাল
-                  </Button>
-                  {editTargetDate && (
+                  <Badge variant="secondary">{remainingCount} বাকি</Badge>
+                  <Badge variant="success">
+                    {counts.completed} সম্পন্ন ({completionPct}%)
+                  </Badge>
+                  {counts.completed > 0 && (
                     <Button
                       type="button"
-                      size="xs"
                       variant="ghost"
-                      onClick={() => setEditTargetDate("")}
+                      size="xs"
+                      disabled={clearCompleted.isPending}
+                      onClick={() => clearCompleted.mutate()}
                     >
-                      মুছুন
+                      {clearCompleted.isPending ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <Trash2 data-icon="inline-start" aria-hidden="true" />
+                      )}
+                      সম্পন্নগুলো সরান
                     </Button>
                   )}
                 </div>
-                <Input
-                  id="prep-edit-date"
-                  type="date"
-                  value={editTargetDate}
-                  onChange={(e) => setEditTargetDate(e.target.value)}
-                  className="h-10 rounded-lg font-semibold"
-                />
-              </Field>
-
-              {(editingItem?.kind === "PRACTICE" ||
-                editingItem?.kind === "MISTAKES") && (
-                <div className="grid grid-cols-2 gap-3">
-                  <Field>
-                    <FieldLabel htmlFor="prep-edit-count" className="font-bold">
-                      প্রশ্নসংখ্যা
-                    </FieldLabel>
-                    <Input
-                      id="prep-edit-count"
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={editCount}
-                      onChange={(e) => setEditCount(e.target.value)}
-                      className="h-10 rounded-lg font-extrabold tabular-nums"
-                    />
-                  </Field>
-                  {editingItem.kind === "PRACTICE" && (
-                    <Field>
-                      <FieldLabel
-                        htmlFor="prep-edit-diff"
-                        className="font-bold"
-                      >
-                        কঠিনতা
-                      </FieldLabel>
-                      <Select
-                        value={editDifficulty}
-                        onValueChange={setEditDifficulty}
-                      >
-                        <SelectTrigger
-                          id="prep-edit-diff"
-                          className="h-10 w-full rounded-lg font-semibold"
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="ALL">মিশ্র</SelectItem>
-                            <SelectItem value="1">সহজ</SelectItem>
-                            <SelectItem value="3">মাঝারি</SelectItem>
-                            <SelectItem value="5">কঠিন</SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  )}
-                </div>
+              ) : (
+                <p className="text-sm font-medium text-muted-foreground">
+                  পড়া, পরীক্ষা, অনুশীলন ও প্রশ্নব্যাংক—সব প্রস্তুতি এক জায়গায়।
+                </p>
               )}
+            </div>
 
-              <Field>
-                <FieldLabel htmlFor="prep-edit-note" className="font-bold">
-                  নিজের নোট (ঐচ্ছিক)
-                </FieldLabel>
-                <Input
-                  id="prep-edit-note"
-                  maxLength={280}
-                  value={editNote}
-                  onChange={(e) => setEditNote(e.target.value)}
-                  placeholder="যেমন: অনুচ্ছেদ ১–৪৭ রিভিশন দিতে হবে"
-                  className="h-10 rounded-lg"
+            <Button onClick={() => openAddDialog()}>
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              যোগ করুন
+            </Button>
+          </div>
+
+          {counts && counts.all > 0 && (
+            <Progress
+              value={completionPct}
+              label="প্রস্তুতি সম্পন্ন হওয়ার হার"
+              className="h-1.5"
+            />
+          )}
+        </header>
+
+        {/* Pure shadcn Controls Row */}
+        <section
+          aria-label="আমার প্রস্তুতি ফিল্টার"
+          className="flex flex-col gap-3"
+        >
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <Tabs value={status} onValueChange={setStatus}>
+                <TabsList variant="line" aria-label="প্রস্তুতির অবস্থা">
+                  <TabsTrigger value="active">
+                    বাকি
+                    {counts && (
+                      <Badge variant="secondary" className="tabular-nums">
+                        {remainingCount}
+                      </Badge>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="completed">
+                    সম্পন্ন
+                    {counts && (
+                      <Badge variant="secondary" className="tabular-nums">
+                        {counts.completed}
+                      </Badge>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="all">
+                    সব
+                    {counts && (
+                      <Badge variant="secondary" className="tabular-nums">
+                        {counts.all}
+                      </Badge>
+                    )}
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+
+              {pinnedCount > 0 && (
+                <Toggle
+                  variant="surface"
+                  size="sm"
+                  pressed={pinnedOnly}
+                  onPressedChange={setPinnedOnly}
+                  aria-label="শুধু আজকের ফোকাস দেখুন"
+                >
+                  <Pin aria-hidden="true" />
+                  ফোকাস ({pinnedCount})
+                </Toggle>
+              )}
+            </div>
+
+            <div className="flex flex-1 items-center gap-2 lg:max-w-md lg:justify-end">
+              <InputGroup className="h-10 flex-1 bg-surface-elevated">
+                <InputGroupAddon align="inline-start">
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="বিষয়, পরীক্ষা বা নোট খুঁজুন…"
+                  aria-label="প্রস্তুতির তালিকায় খুঁজুন"
                 />
-              </Field>
-            </FieldGroup>
+                {search && (
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      aria-label="অনুসন্ধান মুছুন"
+                      onClick={() => {
+                        setSearch("")
+                        syncUrl({ q: "" })
+                      }}
+                    >
+                      <X aria-hidden="true" />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                )}
+              </InputGroup>
 
-            <DialogFooter className="gap-2">
+              <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant={activeFacetCount > 0 ? "outline-primary" : "outline"}
+                  >
+                    <SlidersHorizontal
+                      data-icon="inline-start"
+                      aria-hidden="true"
+                    />
+                    ফিল্টার
+                    {activeFacetCount > 0 && (
+                      <Badge variant="default" className="tabular-nums">
+                        {activeFacetCount}
+                      </Badge>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 p-4">
+                  <PopoverHeader>
+                    <PopoverTitle>প্রস্তুতি ফিল্টার</PopoverTitle>
+                    <PopoverDescription>
+                      ধরন বা অগ্রাধিকার অনুযায়ী তালিকা সাজান।
+                    </PopoverDescription>
+                  </PopoverHeader>
+                  <Separator />
+                  <FieldGroup className="gap-4">
+                    <Field>
+                      <FieldLabel>কাজের ধরন</FieldLabel>
+                      <ToggleGroup
+                        type="single"
+                        variant="surface"
+                        size="sm"
+                        value={kind}
+                        onValueChange={(next) => {
+                          if (next) {
+                            setKind(next)
+                            setFiltersOpen(false)
+                          }
+                        }}
+                        aria-label="প্রস্তুতির ধরন"
+                        className="grid w-full grid-cols-2"
+                      >
+                        {kindOptions.map((option) => {
+                          const Icon = option.icon
+                          return (
+                            <ToggleGroupItem
+                              key={option.value}
+                              value={option.value}
+                              className="h-9 w-full justify-between"
+                            >
+                              <span className="flex min-w-0 items-center gap-1.5">
+                                <Icon aria-hidden="true" />
+                                <span className="truncate">{option.label}</span>
+                              </span>
+                              {typeof option.count === "number" && (
+                                <span className="tabular-nums">
+                                  {option.count}
+                                </span>
+                              )}
+                            </ToggleGroupItem>
+                          )
+                        })}
+                      </ToggleGroup>
+                    </Field>
+
+                    <Separator />
+
+                    <Field orientation="horizontal" className="justify-between">
+                      <FieldLabel htmlFor="prep-filter-pinned">
+                        শুধু আজকের ফোকাস
+                      </FieldLabel>
+                      <Switch
+                        id="prep-filter-pinned"
+                        checked={pinnedOnly}
+                        onCheckedChange={setPinnedOnly}
+                      />
+                    </Field>
+                  </FieldGroup>
+
+                  {activeFacetCount > 0 && (
+                    <>
+                      <Separator />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setKindState("ALL")
+                          setPinnedOnlyState(false)
+                          syncUrl({ kind: "ALL", pinnedOnly: false })
+                        }}
+                      >
+                        <FilterX data-icon="inline-start" aria-hidden="true" />
+                        সব মুছুন
+                      </Button>
+                    </>
+                  )}
+                </PopoverContent>
+              </Popover>
+            </div>
+          </div>
+
+          {hasChipFilters && (
+            <div className="flex flex-wrap items-center gap-2">
+              {kind !== "ALL" && activeKindMeta && (
+                <Badge variant="accent">
+                  ধরন: {activeKindMeta.label}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="ধরন ফিল্টার মুছুন"
+                    onClick={() => setKind("ALL")}
+                    className="size-4"
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                </Badge>
+              )}
+              {pinnedOnly && (
+                <Badge variant="accent">
+                  আজকের ফোকাস
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="ফোকাস ফিল্টার মুছুন"
+                    onClick={() => setPinnedOnly(false)}
+                    className="size-4"
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                </Badge>
+              )}
+              {debouncedSearch && (
+                <Badge variant="accent">
+                  খুঁজুন: “{debouncedSearch}”
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="অনুসন্ধান ফিল্টার মুছুন"
+                    onClick={() => {
+                      setSearch("")
+                      syncUrl({ q: "" })
+                    }}
+                    className="size-4"
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                </Badge>
+              )}
               <Button
                 type="button"
-                variant="outline"
-                disabled={update.isPending}
-                onClick={() => setEditingItem(null)}
+                variant="ghost"
+                size="xs"
+                onClick={resetFilters}
               >
-                বাতিল
+                <FilterX data-icon="inline-start" aria-hidden="true" />
+                সব মুছুন
               </Button>
-              <Button type="submit" disabled={update.isPending}>
-                {update.isPending && <Spinner data-icon="inline-start" />}
-                সংরক্ষণ করুন
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+            </div>
+          )}
+        </section>
 
-      <AddPreparationDialog
-        key={dialogInstance}
-        open={adding}
-        onOpenChange={setAdding}
-        initialKind={addingKind}
-        onSaved={() => {
-          setStatusState("active")
-          setKindState("ALL")
-          setPinnedOnlyState(false)
-          setSearch("")
-          setPage(1)
-          syncUrl({ kind: "ALL", status: "active", pinnedOnly: false, q: "" })
-        }}
-      />
-    </div>
+        {/* Main Content */}
+        {list.isPending && !list.data ? (
+          <Card>
+            <CardContent>
+              <ItemGroup role="status" aria-label="প্রস্তুতির তালিকা লোড হচ্ছে">
+                {[1, 2, 3].map((id, idx) => (
+                  <Fragment key={id}>
+                    <Item>
+                      <ItemMedia>
+                        <Skeleton className="size-5 rounded-md" />
+                      </ItemMedia>
+                      <ItemContent>
+                        <Skeleton className="h-5 w-2/3" />
+                        <Skeleton className="h-4 w-1/3" />
+                      </ItemContent>
+                      <ItemActions>
+                        <Skeleton className="h-9 w-24" />
+                      </ItemActions>
+                    </Item>
+                    {idx < 2 && <ItemSeparator className="my-0" />}
+                  </Fragment>
+                ))}
+              </ItemGroup>
+            </CardContent>
+          </Card>
+        ) : list.isError ? (
+          <Alert variant="destructive">
+            <AlertCircle aria-hidden="true" />
+            <AlertTitle>তালিকা লোড করা যায়নি</AlertTitle>
+            <AlertDescription>{errorMessage(list.error)}</AlertDescription>
+            <AlertAction>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void list.refetch()}
+              >
+                আবার চেষ্টা করুন
+              </Button>
+            </AlertAction>
+          </Alert>
+        ) : !items.length ? (
+          <Card>
+            <CardContent>
+              <Empty>
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    {activeKindMeta ? (
+                      <activeKindMeta.icon aria-hidden="true" />
+                    ) : (
+                      <ClipboardList aria-hidden="true" />
+                    )}
+                  </EmptyMedia>
+                  <EmptyTitle>
+                    {counts?.all
+                      ? activeKindMeta
+                        ? `“${activeKindMeta.label}” তালিকায় কোনো কাজ নেই`
+                        : "এখানে কোনো কাজ নেই"
+                      : "আপনার প্রস্তুতি তালিকা ফাঁকা"}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {counts?.all
+                      ? "নতুন কাজ যোগ করুন অথবা অন্য ফিল্টার দেখুন।"
+                      : "পড়া, পরীক্ষা বা অনুশীলন যোগ করে আজকের পরিকল্পনা শুরু করুন।"}
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Button type="button" onClick={() => openAddDialog()}>
+                      <Plus data-icon="inline-start" aria-hidden="true" />
+                      {activeKindMeta
+                        ? `${activeKindMeta.label} যোগ করুন`
+                        : "যোগ করুন"}
+                    </Button>
+                    {counts?.all && hasFiltersActive ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={resetFilters}
+                      >
+                        <FilterX data-icon="inline-start" aria-hidden="true" />
+                        ফিল্টার রিসেট করুন
+                      </Button>
+                    ) : null}
+                  </div>
+                </EmptyContent>
+              </Empty>
+            </CardContent>
+          </Card>
+        ) : shouldGroupPinned ? (
+          <div
+            className={cn(
+              "flex flex-col gap-5 transition-opacity",
+              list.isFetching && "opacity-60"
+            )}
+          >
+            <Card>
+              <CardHeader className="border-b">
+                <CardTitle>আজকের ফোকাস</CardTitle>
+                <CardDescription>
+                  আজ অগ্রাধিকার দিয়ে শেষ করার কাজগুলো।
+                </CardDescription>
+                <CardAction>
+                  <Badge variant="accent" className="tabular-nums">
+                    {pinnedItems.length}
+                  </Badge>
+                </CardAction>
+              </CardHeader>
+              <CardContent>
+                <ItemGroup className="gap-0">
+                  {pinnedItems.map((item, idx) =>
+                    renderItem(item, idx, pinnedItems.length)
+                  )}
+                </ItemGroup>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="border-b">
+                <CardTitle>বাকি কাজ</CardTitle>
+                <CardAction>
+                  <Badge variant="secondary" className="tabular-nums">
+                    {regularItems.length}
+                  </Badge>
+                </CardAction>
+              </CardHeader>
+              <CardContent>
+                <ItemGroup className="gap-0">
+                  {regularItems.map((item, idx) =>
+                    renderItem(item, idx, regularItems.length)
+                  )}
+                </ItemGroup>
+              </CardContent>
+            </Card>
+          </div>
+        ) : (
+          <Card
+            className={cn("transition-opacity", list.isFetching && "opacity-60")}
+          >
+            <CardContent>
+              <ItemGroup aria-label="আমার প্রস্তুতির তালিকা" className="gap-0">
+                {items.map((item, idx) => renderItem(item, idx, items.length))}
+              </ItemGroup>
+            </CardContent>
+          </Card>
+        )}
+
+        {!list.isError && (
+          <PaginationBar
+            pagination={list.data?.pagination}
+            onPageChange={setPage}
+            loading={list.isFetching}
+          />
+        )}
+
+        {/* Edit Planner / Practice Config Dialog */}
+        <Dialog
+          open={editingItem !== null}
+          onOpenChange={(open) => {
+            if (!open && !update.isPending) setEditingItem(null)
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>প্রস্তুতি সম্পাদনা করুন</DialogTitle>
+              <DialogDescription>{editingItem?.title}</DialogDescription>
+            </DialogHeader>
+            <form
+              onSubmit={(e) => void saveEditDialog(e)}
+              className="flex flex-col gap-4"
+            >
+              <FieldGroup className="gap-4">
+                <Field orientation="horizontal" className="justify-between">
+                  <FieldLabel htmlFor="prep-edit-pinned">
+                    আজকের ফোকাসে পিন করুন
+                  </FieldLabel>
+                  <Switch
+                    id="prep-edit-pinned"
+                    checked={editPinned}
+                    onCheckedChange={setEditPinned}
+                  />
+                </Field>
+
+                <Separator />
+
+                <Field>
+                  <FieldLabel htmlFor="prep-edit-date">
+                    লক্ষ্য তারিখ (ঐচ্ছিক)
+                  </FieldLabel>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ToggleGroup
+                      type="single"
+                      variant="surface"
+                      size="sm"
+                      value={
+                        editTargetDate === todayIso
+                          ? todayIso
+                          : editTargetDate === tomorrowIso
+                            ? tomorrowIso
+                            : ""
+                      }
+                      onValueChange={(value) => setEditTargetDate(value)}
+                      aria-label="দ্রুত তারিখ বাছুন"
+                    >
+                      <ToggleGroupItem value={todayIso}>আজ</ToggleGroupItem>
+                      <ToggleGroupItem value={tomorrowIso}>
+                        আগামীকাল
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                    {editTargetDate && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => setEditTargetDate("")}
+                      >
+                        মুছুন
+                      </Button>
+                    )}
+                  </div>
+                  <Input
+                    id="prep-edit-date"
+                    type="date"
+                    value={editTargetDate}
+                    onChange={(e) => setEditTargetDate(e.target.value)}
+                  />
+                </Field>
+
+                {(editingItem?.kind === "PRACTICE" ||
+                  editingItem?.kind === "MISTAKES") && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field>
+                      <FieldLabel htmlFor="prep-edit-count">
+                        প্রশ্নসংখ্যা
+                      </FieldLabel>
+                      <Input
+                        id="prep-edit-count"
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={editCount}
+                        onChange={(e) => setEditCount(e.target.value)}
+                      />
+                    </Field>
+                    {editingItem.kind === "PRACTICE" && (
+                      <Field>
+                        <FieldLabel htmlFor="prep-edit-diff">কঠিনতা</FieldLabel>
+                        <Select
+                          value={editDifficulty}
+                          onValueChange={setEditDifficulty}
+                        >
+                          <SelectTrigger
+                            id="prep-edit-diff"
+                            className="w-full"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="ALL">মিশ্র</SelectItem>
+                              <SelectItem value="1">সহজ</SelectItem>
+                              <SelectItem value="3">মাঝারি</SelectItem>
+                              <SelectItem value="5">কঠিন</SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    )}
+                  </div>
+                )}
+
+                <Field>
+                  <FieldLabel htmlFor="prep-edit-note">
+                    নিজের নোট (ঐচ্ছিক)
+                  </FieldLabel>
+                  <Input
+                    id="prep-edit-note"
+                    maxLength={280}
+                    value={editNote}
+                    onChange={(e) => setEditNote(e.target.value)}
+                    placeholder="যেমন: অনুচ্ছেদ ১–৪৭ রিভিশন দিতে হবে"
+                  />
+                </Field>
+              </FieldGroup>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={update.isPending}
+                  onClick={() => setEditingItem(null)}
+                >
+                  বাতিল
+                </Button>
+                <Button type="submit" disabled={update.isPending}>
+                  {update.isPending && <Spinner data-icon="inline-start" />}
+                  সংরক্ষণ করুন
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <AddPreparationDialog
+          key={dialogInstance}
+          open={adding}
+          onOpenChange={setAdding}
+          initialKind={addingKind}
+          onSaved={() => {
+            setStatusState("active")
+            setKindState("ALL")
+            setPinnedOnlyState(false)
+            setSearch("")
+            setPage(1)
+            syncUrl({
+              kind: "ALL",
+              status: "active",
+              pinnedOnly: false,
+              q: "",
+            })
+          }}
+        />
+      </div>
+    </TooltipProvider>
   )
 }
