@@ -384,7 +384,7 @@ export function AddPreparationDialog({
   )
 
   const renderSearchField = (placeholder: string, ariaLabel: string) => (
-    <InputGroup className="h-10 bg-surface-elevated">
+    <InputGroup className="h-10 border-border bg-card shadow-2xs">
       <InputGroupAddon align="inline-start">
         <Search aria-hidden="true" />
       </InputGroupAddon>

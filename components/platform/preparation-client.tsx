@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useCallback, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
@@ -54,14 +54,7 @@ import {
 } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -102,7 +95,6 @@ import {
   ItemDescription,
   ItemGroup,
   ItemMedia,
-  ItemSeparator,
   ItemTitle,
 } from "@/components/ui/item"
 import { PaginationBar } from "@/components/ui/pagination-bar"
@@ -139,12 +131,42 @@ import {
 import { AddPreparationDialog } from "@/components/platform/preparation-dialog"
 
 export const PREPARATION_KINDS = {
-  STUDY: { label: "পড়ব", action: "পড়ুন", icon: BookOpen },
-  EXAM: { label: "পরীক্ষা", action: "পরীক্ষা দিন", icon: ClipboardList },
-  PRACTICE: { label: "অনুশীলন", action: "শুরু করুন", icon: Target },
-  PAPER: { label: "প্রশ্নব্যাংক", action: "খুলুন", icon: Database },
-  MISTAKES: { label: "ভুল প্রশ্ন", action: "সংশোধন করুন", icon: AlertCircle },
-  REVIEW: { label: "প্রশ্নের সেট", action: "রিভিউ করুন", icon: Layers },
+  STUDY: {
+    label: "পড়ব",
+    action: "পড়ুন",
+    icon: BookOpen,
+    tone: "accent" as const,
+  },
+  EXAM: {
+    label: "পরীক্ষা",
+    action: "পরীক্ষা দিন",
+    icon: ClipboardList,
+    tone: "primary" as const,
+  },
+  PRACTICE: {
+    label: "অনুশীলন",
+    action: "শুরু করুন",
+    icon: Target,
+    tone: "success" as const,
+  },
+  PAPER: {
+    label: "প্রশ্নব্যাংক",
+    action: "খুলুন",
+    icon: Database,
+    tone: "warning" as const,
+  },
+  MISTAKES: {
+    label: "ভুল প্রশ্ন",
+    action: "সংশোধন করুন",
+    icon: AlertCircle,
+    tone: "destructive" as const,
+  },
+  REVIEW: {
+    label: "প্রশ্নের সেট",
+    action: "রিভিউ করুন",
+    icon: Layers,
+    tone: "accent" as const,
+  },
 } as const
 
 const VALID_KINDS = new Set([
@@ -547,6 +569,12 @@ export function PreparationClient() {
     kind !== "ALL" || pinnedOnly || Boolean(debouncedSearch)
 
   const items = list.data?.items ?? []
+  const nextUpItem =
+    status === "active" && !hasChipFilters
+      ? (items.find((item) => !item.completed && item.available !== false) ??
+        null)
+      : null
+
   const shouldGroupPinned =
     status === "active" &&
     !pinnedOnly &&
@@ -563,7 +591,7 @@ export function PreparationClient() {
   const todayIso = getLocalDateIso(0)
   const tomorrowIso = getLocalDateIso(1)
 
-  const renderItem = (item: PreparationItem, index: number, total: number) => {
+  const renderItem = (item: PreparationItem) => {
     const details = PREPARATION_KINDS[item.kind]
     const Icon = details.icon
     const unavailable = item.available === false
@@ -591,296 +619,269 @@ export function PreparationClient() {
     )
 
     return (
-      <Fragment key={item.id}>
-        <Item
-          variant={item.pinned && !item.completed ? "muted" : "default"}
-          className="items-start sm:items-center"
+      <Item
+        key={item.id}
+        variant={
+          unavailable
+            ? "muted"
+            : item.pinned && !item.completed
+              ? "highlight"
+              : "outline"
+        }
+        className="items-start sm:items-center"
+      >
+        <ItemMedia>
+          <Checkbox
+            checked={item.completed}
+            disabled={busy || unavailable}
+            onCheckedChange={(checked) =>
+              update.mutate({
+                id: item.id,
+                patch: { completed: checked === true },
+              })
+            }
+            aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
+          />
+        </ItemMedia>
+
+        <ItemMedia
+          variant="icon"
+          tone={unavailable ? "warning" : details.tone}
+          className="hidden sm:flex"
+          aria-hidden="true"
         >
-          <ItemMedia>
-            <Checkbox
-              checked={item.completed}
-              disabled={busy || unavailable}
-              onCheckedChange={(checked) =>
-                update.mutate({
-                  id: item.id,
-                  patch: { completed: checked === true },
-                })
-              }
-              aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
-            />
-          </ItemMedia>
+          <Icon />
+        </ItemMedia>
 
-          <ItemContent>
-            <ItemTitle
-              className={cn(
-                "w-full flex-wrap",
-                (item.completed || unavailable) && "text-muted-foreground",
-                item.completed && !unavailable && "line-through"
-              )}
-            >
-              <span className="wrap-anywhere">{item.title}</span>
-              {item.pinned && !item.completed && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Badge variant="accent">
-                      <Pin aria-hidden="true" />
-                      ফোকাস
-                    </Badge>
-                  </TooltipTrigger>
-                  <TooltipContent>আজকের ফোকাসে পিন করা</TooltipContent>
-                </Tooltip>
-              )}
-              {dateMeta && (
-                <Badge variant={dateMeta.variant}>
-                  <Calendar aria-hidden="true" />
-                  {dateMeta.text}
-                </Badge>
-              )}
-              {unavailable && <Badge variant="warning">উপলব্ধ নয়</Badge>}
-            </ItemTitle>
+        <ItemContent>
+          <ItemTitle
+            className={cn(
+              "w-full flex-wrap",
+              (item.completed || unavailable) && "text-muted-foreground",
+              item.completed && !unavailable && "line-through"
+            )}
+          >
+            <span className="wrap-anywhere">{item.title}</span>
+            {item.pinned && !item.completed && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge variant="accent">
+                    <Pin aria-hidden="true" />
+                    ফোকাস
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>আজকের ফোকাসে পিন করা</TooltipContent>
+              </Tooltip>
+            )}
+            {dateMeta && (
+              <Badge variant={dateMeta.variant}>
+                <Calendar aria-hidden="true" />
+                {dateMeta.text}
+              </Badge>
+            )}
+            {unavailable && <Badge variant="warning">উপলব্ধ নয়</Badge>}
+          </ItemTitle>
 
-            <ItemDescription className="tabular-nums">
-              {metaParts.join(" · ")}
+          <ItemDescription className="tabular-nums">
+            {metaParts.join(" · ")}
+          </ItemDescription>
+
+          {item.note && (
+            <ItemDescription className="text-foreground">
+              {item.note}
             </ItemDescription>
+          )}
 
-            {item.note && (
-              <ItemDescription className="text-foreground">
-                {item.note}
-              </ItemDescription>
-            )}
-
-            {live?.readyToComplete && !item.completed && !unavailable && (
-              <div className="pt-1">
-                <Button
-                  type="button"
-                  variant="outline-primary"
-                  size="xs"
-                  disabled={busy}
-                  onClick={() =>
-                    update.mutate({
-                      id: item.id,
-                      patch: { completed: true },
-                    })
-                  }
-                >
-                  <Check data-icon="inline-start" aria-hidden="true" />
-                  কাজটি হয়েছে — সম্পন্ন মার্ক করুন
-                </Button>
-              </div>
-            )}
-          </ItemContent>
-
-          <ItemActions className="w-full justify-end sm:w-auto">
-            {unavailable ? (
+          {live?.readyToComplete && !item.completed && !unavailable && (
+            <div className="pt-1">
               <Button
                 type="button"
-                variant="destructive"
-                size="sm"
+                variant="outline-primary"
+                size="xs"
                 disabled={busy}
-                onClick={() => remove.mutate(item.id)}
-                className="flex-1 sm:flex-none"
+                onClick={() =>
+                  update.mutate({
+                    id: item.id,
+                    patch: { completed: true },
+                  })
+                }
               >
-                {remove.isPending && remove.variables === item.id ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <Trash2 data-icon="inline-start" aria-hidden="true" />
-                )}
-                তালিকা থেকে সরান
+                <Check data-icon="inline-start" aria-hidden="true" />
+                কাজটি হয়েছে — সম্পন্ন মার্ক করুন
               </Button>
-            ) : item.kind === "PRACTICE" || item.kind === "MISTAKES" ? (
-              <Button
-                disabled={launchingId !== null || busy}
-                onClick={() => void launchDrill(item)}
-                variant="outline"
-                size="sm"
-                className="flex-1 sm:flex-none"
-              >
-                {launchingId === item.id ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <Icon data-icon="inline-start" aria-hidden="true" />
-                )}
-                {primaryCtaLabel}
-              </Button>
-            ) : (
-              <Button
-                asChild
-                variant={hasResume ? "default" : "outline"}
-                size="sm"
-                className="flex-1 sm:flex-none"
-              >
-                <Link href={item.href}>
-                  {primaryCtaLabel}
-                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                </Link>
-              </Button>
-            )}
+            </div>
+          )}
+        </ItemContent>
 
-            {!unavailable && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={busy}
-                    aria-label={`আরও অপশন: ${item.title}`}
+        <ItemActions className="w-full justify-end sm:w-auto">
+          {unavailable ? (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={busy}
+              onClick={() => remove.mutate(item.id)}
+              className="flex-1 sm:flex-none"
+            >
+              {remove.isPending && remove.variables === item.id ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Trash2 data-icon="inline-start" aria-hidden="true" />
+              )}
+              তালিকা থেকে সরান
+            </Button>
+          ) : item.kind === "PRACTICE" || item.kind === "MISTAKES" ? (
+            <Button
+              disabled={launchingId !== null || busy}
+              onClick={() => void launchDrill(item)}
+              variant="outline"
+              size="sm"
+              className="flex-1 sm:flex-none"
+            >
+              {launchingId === item.id ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Icon data-icon="inline-start" aria-hidden="true" />
+              )}
+              {primaryCtaLabel}
+            </Button>
+          ) : (
+            <Button
+              asChild
+              variant={hasResume ? "default" : "outline"}
+              size="sm"
+              className="flex-1 sm:flex-none"
+            >
+              <Link href={item.href}>
+                {primaryCtaLabel}
+                <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
+
+          {!unavailable && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={busy}
+                  aria-label={`আরও অপশন: ${item.title}`}
+                >
+                  <MoreHorizontal aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      update.mutate({
+                        id: item.id,
+                        patch: { pinned: !item.pinned },
+                      })
+                    }
                   >
-                    <MoreHorizontal aria-hidden="true" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        update.mutate({
-                          id: item.id,
-                          patch: { pinned: !item.pinned },
-                        })
-                      }
-                    >
-                      {item.pinned ? (
-                        <PinOff aria-hidden="true" />
-                      ) : (
-                        <Pin aria-hidden="true" />
-                      )}
-                      {item.pinned
-                        ? "ফোকাস থেকে সরান"
-                        : "আজকের ফোকাসে পিন করুন"}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => openEditDialog(item)}>
-                      <Pencil aria-hidden="true" />
-                      সম্পাদনা করুন
-                    </DropdownMenuItem>
-                    {item.kind === "PAPER" && live?.paperExamId && (
-                      <DropdownMenuItem asChild>
-                        <Link href={`/exams/${live.paperExamId}`}>
-                          <Target aria-hidden="true" />
-                          প্র্যাকটিস এক্সাম দিন
-                        </Link>
-                      </DropdownMenuItem>
+                    {item.pinned ? (
+                      <PinOff aria-hidden="true" />
+                    ) : (
+                      <Pin aria-hidden="true" />
                     )}
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        update.mutate({
-                          id: item.id,
-                          patch: { completed: !item.completed },
-                        })
-                      }
-                    >
-                      <RotateCcw aria-hidden="true" />
-                      {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন করুন"}
+                    {item.pinned
+                      ? "ফোকাস থেকে সরান"
+                      : "আজকের ফোকাসে পিন করুন"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                    <Pencil aria-hidden="true" />
+                    সম্পাদনা করুন
+                  </DropdownMenuItem>
+                  {item.kind === "PAPER" && live?.paperExamId && (
+                    <DropdownMenuItem asChild>
+                      <Link href={`/exams/${live.paperExamId}`}>
+                        <Target aria-hidden="true" />
+                        প্র্যাকটিস এক্সাম দিন
+                      </Link>
                     </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      onSelect={() => remove.mutate(item.id)}
-                      variant="destructive"
-                    >
-                      <Trash2 aria-hidden="true" />
-                      তালিকা থেকে সরান
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </ItemActions>
-        </Item>
-        {index < total - 1 && <ItemSeparator className="my-0" />}
-      </Fragment>
+                  )}
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      update.mutate({
+                        id: item.id,
+                        patch: { completed: !item.completed },
+                      })
+                    }
+                  >
+                    <RotateCcw aria-hidden="true" />
+                    {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন করুন"}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    onSelect={() => remove.mutate(item.id)}
+                    variant="destructive"
+                  >
+                    <Trash2 aria-hidden="true" />
+                    তালিকা থেকে সরান
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </ItemActions>
+      </Item>
     )
   }
 
   return (
     <TooltipProvider>
-      <div lang="bn" className="flex w-full min-w-0 flex-col gap-5">
-        {/* Clean Header + Inline Progress */}
-        <header className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-col gap-1.5">
-              <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
-                আমার প্রস্তুতি
-              </h1>
-              {counts && counts.all > 0 ? (
-                <div
-                  aria-live="polite"
-                  className="flex flex-wrap items-center gap-2 tabular-nums"
-                >
-                  <Badge variant="secondary">{remainingCount} বাকি</Badge>
-                  <Badge variant="success">
-                    {counts.completed} সম্পন্ন ({completionPct}%)
-                  </Badge>
-                  {counts.completed > 0 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      disabled={clearCompleted.isPending}
-                      onClick={() => clearCompleted.mutate()}
-                    >
-                      {clearCompleted.isPending ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : (
-                        <Trash2 data-icon="inline-start" aria-hidden="true" />
-                      )}
-                      সম্পন্নগুলো সরান
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <p className="text-sm font-medium text-muted-foreground">
-                  পড়া, পরীক্ষা, অনুশীলন ও প্রশ্নব্যাংক—সব প্রস্তুতি এক জায়গায়।
-                </p>
-              )}
-            </div>
-
-            <Button onClick={() => openAddDialog()}>
-              <Plus data-icon="inline-start" aria-hidden="true" />
-              যোগ করুন
-            </Button>
+      <div lang="bn" className="flex w-full min-w-0 flex-col gap-6">
+        {/* Clean Modern Header */}
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
+              আমার প্রস্তুতি
+            </h1>
+            <p className="text-sm font-medium text-muted-foreground sm:text-base">
+              পড়া, পরীক্ষা, অনুশীলন ও প্রশ্নব্যাংক—সব প্রস্তুতি এক জায়গায়।
+            </p>
           </div>
 
-          {counts && counts.all > 0 && (
-            <Progress
-              value={completionPct}
-              label="প্রস্তুতি সম্পন্ন হওয়ার হার"
-              className="h-1.5"
-            />
-          )}
+          <Button onClick={() => openAddDialog()}>
+            <Plus data-icon="inline-start" aria-hidden="true" />
+            যোগ করুন
+          </Button>
         </header>
 
-        {/* Pure shadcn Controls Row */}
+        {/* Clean Tabs + Soft Search & Filter Controls */}
         <section
           aria-label="আমার প্রস্তুতি ফিল্টার"
           className="flex flex-col gap-3"
         >
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-3 border-b border-border pb-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-3">
               <Tabs value={status} onValueChange={setStatus}>
-                <TabsList variant="line" aria-label="প্রস্তুতির অবস্থা">
-                  <TabsTrigger value="active">
-                    বাকি
-                    {counts && (
-                      <Badge variant="secondary" className="tabular-nums">
-                        {remainingCount}
-                      </Badge>
-                    )}
+                <TabsList
+                  variant="line"
+                  aria-label="প্রস্তুতির অবস্থা"
+                  className="border-b-0"
+                >
+                  <TabsTrigger
+                    value="active"
+                    className="px-3 text-sm font-extrabold sm:text-base"
+                  >
+                    বাকি{counts ? ` (${remainingCount})` : ""}
                   </TabsTrigger>
-                  <TabsTrigger value="completed">
-                    সম্পন্ন
-                    {counts && (
-                      <Badge variant="secondary" className="tabular-nums">
-                        {counts.completed}
-                      </Badge>
-                    )}
+                  <TabsTrigger
+                    value="completed"
+                    className="px-3 text-sm font-extrabold sm:text-base"
+                  >
+                    সম্পন্ন{counts ? ` (${counts.completed})` : ""}
                   </TabsTrigger>
-                  <TabsTrigger value="all">
-                    সব
-                    {counts && (
-                      <Badge variant="secondary" className="tabular-nums">
-                        {counts.all}
-                      </Badge>
-                    )}
+                  <TabsTrigger
+                    value="all"
+                    className="px-3 text-sm font-extrabold sm:text-base"
+                  >
+                    সব{counts ? ` (${counts.all})` : ""}
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -900,7 +901,7 @@ export function PreparationClient() {
             </div>
 
             <div className="flex flex-1 items-center gap-2 lg:max-w-md lg:justify-end">
-              <InputGroup className="h-10 flex-1 bg-surface-elevated">
+              <InputGroup className="h-10 flex-1 border-border bg-card shadow-2xs">
                 <InputGroupAddon align="inline-start">
                   <Search aria-hidden="true" />
                 </InputGroupAddon>
@@ -948,7 +949,7 @@ export function PreparationClient() {
                   <PopoverHeader>
                     <PopoverTitle>প্রস্তুতি ফিল্টার</PopoverTitle>
                     <PopoverDescription>
-                      ধরন বা অগ্রাধিকার অনুযায়ী তালিকা সাজান।
+                      ধরন বা অগ্রাধিকার অনুযায়ী তালিকা দেখুন।
                     </PopoverDescription>
                   </PopoverHeader>
                   <Separator />
@@ -1092,31 +1093,106 @@ export function PreparationClient() {
           )}
         </section>
 
-        {/* Main Content */}
-        {list.isPending && !list.data ? (
-          <Card>
-            <CardContent>
-              <ItemGroup role="status" aria-label="প্রস্তুতির তালিকা লোড হচ্ছে">
-                {[1, 2, 3].map((id, idx) => (
-                  <Fragment key={id}>
-                    <Item>
-                      <ItemMedia>
-                        <Skeleton className="size-5 rounded-md" />
-                      </ItemMedia>
-                      <ItemContent>
-                        <Skeleton className="h-5 w-2/3" />
-                        <Skeleton className="h-4 w-1/3" />
-                      </ItemContent>
-                      <ItemActions>
-                        <Skeleton className="h-9 w-24" />
-                      </ItemActions>
-                    </Item>
-                    {idx < 2 && <ItemSeparator className="my-0" />}
-                  </Fragment>
-                ))}
-              </ItemGroup>
+        {/* Calm Modern Focus & Progress Summary Banner (Spaced Review style) */}
+        {counts && counts.all > 0 && !hasChipFilters && (
+          <Card size="sm">
+            <CardContent className="flex flex-col gap-4 py-1 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-4">
+                <ItemMedia
+                  variant="icon"
+                  tone={remainingCount === 0 ? "success" : "accent"}
+                  aria-hidden="true"
+                >
+                  {remainingCount === 0 ? <Check /> : <ClipboardList />}
+                </ItemMedia>
+
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <p
+                    aria-live="polite"
+                    className="font-display text-lg leading-snug font-extrabold text-foreground sm:text-xl"
+                  >
+                    {remainingCount > 0
+                      ? `${remainingCount}টি প্রস্তুতি কাজ বাকি আছে`
+                      : "সব প্রস্তুতি কাজ সম্পন্ন হয়েছে"}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 text-sm font-semibold text-muted-foreground tabular-nums">
+                    <span>
+                      {counts.completed}/{counts.all} সম্পন্ন ({completionPct}%)
+                    </span>
+                    <Progress
+                      value={completionPct}
+                      label="প্রস্তুতি সম্পন্ন হওয়ার হার"
+                      className="h-1.5 w-28"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {counts.completed > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={clearCompleted.isPending}
+                    onClick={() => clearCompleted.mutate()}
+                  >
+                    {clearCompleted.isPending ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <Trash2 data-icon="inline-start" aria-hidden="true" />
+                    )}
+                    সম্পন্নগুলো সরান
+                  </Button>
+                )}
+
+                {nextUpItem &&
+                  (nextUpItem.kind === "PRACTICE" ||
+                  nextUpItem.kind === "MISTAKES" ? (
+                    <Button
+                      disabled={launchingId !== null}
+                      onClick={() => void launchDrill(nextUpItem)}
+                    >
+                      {launchingId === nextUpItem.id && (
+                        <Spinner data-icon="inline-start" />
+                      )}
+                      এখনই শুরু করুন
+                      <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                    </Button>
+                  ) : (
+                    <Button asChild>
+                      <Link href={nextUpItem.href}>
+                        এখনই শুরু করুন
+                        <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  ))}
+              </div>
             </CardContent>
           </Card>
+        )}
+
+        {/* Main Content */}
+        {list.isPending && !list.data ? (
+          <ItemGroup role="status" aria-label="প্রস্তুতির তালিকা লোড হচ্ছে">
+            {[1, 2, 3].map((id) => (
+              <Item key={id} variant="outline">
+                <ItemMedia>
+                  <Skeleton className="size-5 rounded-md" />
+                </ItemMedia>
+                <ItemMedia>
+                  <Skeleton className="size-11 rounded-xl" />
+                </ItemMedia>
+                <ItemContent>
+                  <Skeleton className="h-5 w-2/3" />
+                  <Skeleton className="h-4 w-1/3" />
+                </ItemContent>
+                <ItemActions>
+                  <Skeleton className="h-9 w-24" />
+                </ItemActions>
+              </Item>
+            ))}
+          </ItemGroup>
         ) : list.isError ? (
           <Alert variant="destructive">
             <AlertCircle aria-hidden="true" />
@@ -1134,7 +1210,7 @@ export function PreparationClient() {
           </Alert>
         ) : !items.length ? (
           <Card>
-            <CardContent>
+            <CardContent className="py-4">
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -1183,59 +1259,41 @@ export function PreparationClient() {
         ) : shouldGroupPinned ? (
           <div
             className={cn(
-              "flex flex-col gap-5 transition-opacity",
+              "flex flex-col gap-6 transition-opacity",
               list.isFetching && "opacity-60"
             )}
           >
-            <Card>
-              <CardHeader className="border-b">
-                <CardTitle>আজকের ফোকাস</CardTitle>
-                <CardDescription>
-                  আজ অগ্রাধিকার দিয়ে শেষ করার কাজগুলো।
-                </CardDescription>
-                <CardAction>
-                  <Badge variant="accent" className="tabular-nums">
-                    {pinnedItems.length}
-                  </Badge>
-                </CardAction>
-              </CardHeader>
-              <CardContent>
-                <ItemGroup className="gap-0">
-                  {pinnedItems.map((item, idx) =>
-                    renderItem(item, idx, pinnedItems.length)
-                  )}
-                </ItemGroup>
-              </CardContent>
-            </Card>
+            <section aria-label="আজকের ফোকাস" className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-extrabold text-foreground">
+                  আজকের ফোকাস
+                </h2>
+                <Badge variant="accent" className="tabular-nums">
+                  {pinnedItems.length}
+                </Badge>
+              </div>
+              <ItemGroup>{pinnedItems.map(renderItem)}</ItemGroup>
+            </section>
 
-            <Card>
-              <CardHeader className="border-b">
-                <CardTitle>বাকি কাজ</CardTitle>
-                <CardAction>
-                  <Badge variant="secondary" className="tabular-nums">
-                    {regularItems.length}
-                  </Badge>
-                </CardAction>
-              </CardHeader>
-              <CardContent>
-                <ItemGroup className="gap-0">
-                  {regularItems.map((item, idx) =>
-                    renderItem(item, idx, regularItems.length)
-                  )}
-                </ItemGroup>
-              </CardContent>
-            </Card>
+            <section aria-label="বাকি কাজ" className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-extrabold text-foreground">
+                  অন্যান্য প্রস্তুতি
+                </h2>
+                <Badge variant="secondary" className="tabular-nums">
+                  {regularItems.length}
+                </Badge>
+              </div>
+              <ItemGroup>{regularItems.map(renderItem)}</ItemGroup>
+            </section>
           </div>
         ) : (
-          <Card
+          <section
+            aria-label="আমার প্রস্তুতির তালিকা"
             className={cn("transition-opacity", list.isFetching && "opacity-60")}
           >
-            <CardContent>
-              <ItemGroup aria-label="আমার প্রস্তুতির তালিকা" className="gap-0">
-                {items.map((item, idx) => renderItem(item, idx, items.length))}
-              </ItemGroup>
-            </CardContent>
-          </Card>
+            <ItemGroup>{items.map(renderItem)}</ItemGroup>
+          </section>
         )}
 
         {!list.isError && (
@@ -1342,10 +1400,7 @@ export function PreparationClient() {
                           value={editDifficulty}
                           onValueChange={setEditDifficulty}
                         >
-                          <SelectTrigger
-                            id="prep-edit-diff"
-                            className="w-full"
-                          >
+                          <SelectTrigger id="prep-edit-diff" className="w-full">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
