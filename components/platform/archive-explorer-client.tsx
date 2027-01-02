@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import { SaveToPreparationButton } from "@/components/platform/save-to-preparation-button"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import type {
   ArchiveAttemptFilter,
@@ -1115,6 +1116,10 @@ export function ArchiveExplorerClient({
 
                       <TableCell data-label="Actions" className="py-4 pr-6 text-right">
                         <div className="flex items-center justify-end gap-2">
+                          <SaveToPreparationButton
+                            item={{ kind: "EXAM", examId: item.id }}
+                            title={item.title}
+                          />
                           <Button
                             type="button"
                             variant="outline"

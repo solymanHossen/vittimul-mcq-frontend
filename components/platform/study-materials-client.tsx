@@ -1,5 +1,7 @@
 "use client"
 
+import { SaveToPreparationButton } from "@/components/platform/save-to-preparation-button"
+
 import { CONTENT_CARD } from "@/lib/content-card"
 import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { CategoryBadge } from "@/components/ui/category-badge"
@@ -216,6 +218,7 @@ export function StudyMaterialsClient() {
 
   const examFilter = (searchParams.get("examId") ?? "").trim() || "ALL"
   const subjectFilter = (searchParams.get("subjectId") ?? "").trim() || "ALL"
+  const focusTopicId = (searchParams.get("topicId") ?? "").trim() || null
   const rawWatch = (searchParams.get("watch") ?? "ALL").trim().toUpperCase()
   const watchFilter: WatchStatusFilter =
     rawWatch === "WATCHED" || rawWatch === "UNWATCHED" ? rawWatch : "ALL"
@@ -243,7 +246,8 @@ export function StudyMaterialsClient() {
     `${examFilter}::${subjectFilter}::${debouncedSearch}`
   )
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
-    null
+    () =>
+      rawView === "SUBJECTS" && subjectFilter !== "ALL" ? subjectFilter : null
   )
   const launchLock = useRef(false)
   const [launchingId, setLaunchingId] = useState<string | null>(null)
@@ -795,20 +799,40 @@ export function StudyMaterialsClient() {
             </Badge>
           }
           actions={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedSubjectId(null)}
-            >
-              <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-              All Subjects
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <SaveToPreparationButton
+                item={{ kind: "STUDY", subjectId: selectedSubject.id }}
+                title={selectedSubject.name}
+                showLabel
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectedSubjectId(null)
+                  if (subjectFilter !== "ALL" || focusTopicId) {
+                    setSearch("")
+                    syncUrlParams({ subjectId: "ALL", q: "", view: "SUBJECTS" })
+                  }
+                }}
+              >
+                <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                All Subjects
+              </Button>
+            </div>
           }
         />
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          {selectedSubject.topics.map((topic, idx) => {
+          {[...selectedSubject.topics]
+            .sort((a, b) => {
+              if (!focusTopicId) return 0
+              if (a.id === focusTopicId) return -1
+              if (b.id === focusTopicId) return 1
+              return 0
+            })
+            .map((topic, idx) => {
             const mastery = masteryByTopic.get(topic.id) ?? 0
             const prereqs = data.prerequisites
               .filter((p) => p.topicId === topic.id)
@@ -820,13 +844,15 @@ export function StudyMaterialsClient() {
             const topicAttempt = data.topicAttempts?.[topic.id] ?? null
             const isLaunching = launchingId === topic.id
             const tone = V3_STUDY_TONES[idx % V3_STUDY_TONES.length]!
+            const isFocusedTopic = focusTopicId === topic.id
 
             return (
               <Card
                 key={topic.id}
                 className={cn(
                   CARD_SURFACE_CLASS,
-                  "flex min-w-0 flex-col justify-between gap-4 p-5"
+                  "flex min-w-0 flex-col justify-between gap-4 p-5",
+                  isFocusedTopic && "border-primary/50 ring-1 ring-primary/25"
                 )}
               >
                 <div className="flex flex-col gap-3.5">
@@ -861,6 +887,14 @@ export function StudyMaterialsClient() {
                       >
                         {mastery}%
                       </Badge>
+                      <SaveToPreparationButton
+                        item={{
+                          kind: "STUDY",
+                          subjectId: selectedSubject.id,
+                          topicId: topic.id,
+                        }}
+                        title={topic.name}
+                      />
                     </div>
                   </div>
 
@@ -1727,9 +1761,12 @@ export function StudyMaterialsClient() {
                     </div>
 
                     <div className="flex flex-col gap-1">
-                      <h2 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
-                        {subject.name}
-                      </h2>
+                      <div className="flex items-start justify-between gap-2">
+                        <h2 className={cn(CONTENT_CARD.title, "min-w-0 flex-1 line-clamp-2")}>
+                          {subject.name}
+                        </h2>
+                        <SaveToPreparationButton item={{ kind: "STUDY", subjectId: subject.id }} title={subject.name} />
+                      </div>
                       <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-medium text-muted-foreground tabular-nums">
                         <span>
                           {subject.topics.length}{" "}

@@ -17,6 +17,7 @@ import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import { PrintableOmrDialog } from "@/components/platform/question-tools"
+import { SaveToPreparationButton } from "@/components/platform/save-to-preparation-button"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { cn } from "@/lib/utils"
 import type {
@@ -433,6 +434,10 @@ export function ExamRoutinePanel() {
                           </TableCell>
                           <TableCell className="px-5 py-4 @max-[64rem]/routine-view:mt-auto">
                             <div className="flex flex-wrap items-center justify-end gap-2 @max-[64rem]/routine-view:justify-start">
+                              <SaveToPreparationButton
+                                item={{ kind: "EXAM", examId: exam.id }}
+                                title={exam.title}
+                              />
                               <Button type="button" variant="outline" size="sm" disabled={isLaunching} onClick={() => void handleQuickPracticeForExam(exam)} className="h-11 rounded-lg px-3 text-sm font-bold @max-[64rem]/routine-view:flex-1">
                                 {isLaunching && <Spinner data-icon="inline-start" />}প্র্যাকটিস কুইজ
                               </Button>

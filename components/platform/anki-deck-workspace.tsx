@@ -1,5 +1,7 @@
 "use client"
 
+import { SaveToPreparationButton } from "@/components/platform/save-to-preparation-button"
+
 import {
   CARD_SURFACE_CLASS,
   CARD_INTERACTIVE_CLASS,
@@ -318,6 +320,7 @@ export function AnkiDeckWorkspace({
             All decks
           </Button>
           <div className="flex items-center gap-2">
+            {deck && <SaveToPreparationButton item={{ kind: "REVIEW", deckId: deck.id }} title={deck.name} />}
             <Button
               type="button"
               variant="ghost"

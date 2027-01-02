@@ -238,6 +238,7 @@ model User {
   paymentOrders        PaymentOrder[]          @relation("UserPaymentOrders")
   reviewedPayments     PaymentOrder[]          @relation("PaymentReviewer")
   createdCoupons       PromoCoupon[]           @relation("CouponCreator")
+  preparationItems     PreparationItem[]
   studyDecks           StudyDeck[]
   studyDeckCards       StudyDeckCard[]
   videoProgress        UserVideoProgress[]
@@ -1591,4 +1592,26 @@ model UserPaperReadState {
   @@unique([userId, entityType, entityId])
   @@index([userId, entityType, checkedAt(sort: Desc)])
   @@map("user_paper_read_states")
+}
+
+model PreparationItem {
+  id            String   @id @default(cuid()) @db.VarChar(30)
+  userId        String   @db.VarChar(30)
+  kind          String   @db.VarChar(16)
+  configKey     String   @db.VarChar(191)
+  subjectId     String?  @db.VarChar(30)
+  topicId       String?  @db.VarChar(30)
+  examId        String?  @db.VarChar(30)
+  deckId        String?  @db.VarChar(30)
+  questionCount Int?     @db.SmallInt
+  difficulty    Int?     @db.SmallInt
+  completed     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, configKey])
+  @@index([userId, completed, createdAt(sort: Desc)])
+  @@index([userId, kind, createdAt(sort: Desc)])
+  @@map("preparation_items")
 }

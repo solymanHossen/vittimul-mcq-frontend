@@ -3,6 +3,7 @@ import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
 import { getRoutineAndTodayAgenda } from "@/lib/server/ecosystem-service"
 import { planService } from "@/lib/server/plan-service"
+import { countActivePreparationItems } from "@/lib/server/preparation-service"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiError, apiSuccess } from "@/lib/server/response"
@@ -14,12 +15,13 @@ async function handleGetSummary(request: NextRequest) {
   }
 
   if (request.nextUrl.searchParams.get("shell") === "true") {
-    const [shellSummary, plan] = await Promise.all([
+    const [shellSummary, plan, activePreparationCount] = await Promise.all([
       hubDb.workspace.getShellSummary(auth.user),
       planService.getCompactPlanBadge(auth.user),
+      countActivePreparationItems(auth.user.id),
     ])
     return apiSuccess(
-      { ...shellSummary, plan },
+      { ...shellSummary, plan, activePreparationCount },
       "Workspace header summary retrieved."
     )
   }

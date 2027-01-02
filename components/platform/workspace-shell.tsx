@@ -59,6 +59,7 @@ import { CategoryBrandIcon } from "@/lib/category-icons"
 import { buildShortStudentCode } from "@/lib/bangla"
 import { WorkspaceCategoryProvider } from "@/components/platform/workspace-category-context"
 import { SmartSearchDialog } from "@/components/platform/smart-search-dialog"
+import { PreparationSavedProvider } from "@/components/platform/preparation-saved-context"
 import { NotificationIcon } from "@/components/platform/notification-icon"
 import { useNotificationPoll } from "@/hooks/use-notification-poll"
 import {
@@ -93,6 +94,7 @@ import {
   FolderTree,
   FileQuestion,
   ClipboardCheck,
+  ClipboardList,
   ScrollText,
   Crown,
   CreditCard,
@@ -117,7 +119,7 @@ interface NavGroup {
     label: string
     icon: LucideIcon
     badgeCount?: number
-    badgeTone?: "destructive" | "warning"
+    badgeTone?: "destructive" | "warning" | "accent"
   }>
 }
 
@@ -127,6 +129,7 @@ interface ShellSummaryResponse {
   studentCode?: string
   liveExamCount?: number
   dueReviewCount?: number
+  activePreparationCount?: number
   pendingReportCount?: number
   activeLiveCategoryCodes?: string[]
   notifications: WorkspaceNotification[]
@@ -140,6 +143,7 @@ interface ShellSummaryResponse {
 
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
+  "/preparation": "আমার প্রস্তুতি",
   "/quest": "Subject Quest",
   "/study-materials": "Study Materials",
   "/exams/routine": "Exam routine",
@@ -281,7 +285,9 @@ function WorkspaceSidebar({
                                 "flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[10.5px] leading-none font-extrabold tabular-nums group-data-[collapsible=icon]:hidden",
                                 item.badgeTone === "warning"
                                   ? "bg-warning-subtle text-warning"
-                                  : "bg-destructive-subtle text-destructive-text"
+                                  : item.badgeTone === "accent"
+                                    ? "bg-accent text-accent-text"
+                                    : "bg-destructive-subtle text-destructive-text"
                               )}
                             >
                               {item.badgeCount! > 99 ? "99+" : item.badgeCount}
@@ -429,6 +435,10 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const dueReviewCount =
     typeof shellSummary?.dueReviewCount === "number"
       ? shellSummary.dueReviewCount
+      : 0
+  const activePreparationCount =
+    typeof shellSummary?.activePreparationCount === "number"
+      ? shellSummary.activePreparationCount
       : 0
   const pendingReportCount =
     typeof shellSummary?.pendingReportCount === "number"
@@ -586,6 +596,13 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       label: "Study",
       items: [
         { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+        {
+          href: "/preparation",
+          label: "আমার প্রস্তুতি",
+          icon: ClipboardList,
+          badgeCount: activePreparationCount,
+          badgeTone: "accent",
+        },
         {
           href: "/exams",
           label: "Live Exams",
@@ -1483,7 +1500,9 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             tabIndex={-1}
             className="workspace-content flex w-full min-w-0 flex-1 flex-col gap-4 px-3.5 py-4 pb-22 outline-none sm:px-6 sm:py-5 md:pb-6 lg:px-7"
           >
-            {children}
+            <PreparationSavedProvider enabled={!isAdminPage}>
+              {children}
+            </PreparationSavedProvider>
           </div>
 
           {/* Mobile-First 5-Tab Bottom Navigation Bar */}

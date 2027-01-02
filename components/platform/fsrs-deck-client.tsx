@@ -18,6 +18,7 @@ import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { useAnkiSync } from "@/hooks/use-anki-sync"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
+import { usePreparationSaved } from "@/components/platform/preparation-saved-context"
 import {
   DeckFormDialog,
   ImportQuestionsDialog,
@@ -98,6 +99,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   ChevronDown,
+  ClipboardPlus,
   FolderPlus,
   Globe,
   HelpCircle,
@@ -275,14 +277,17 @@ export function FsrsDeckClient({
     useWorkspaceCategory()
   const { toggleBookmark } = useQuestionBookmarks({ enabled: false })
   const ankiSync = useAnkiSync()
+  const preparationSaved = usePreparationSaved()
 
   const [view, setView] = useState<SpacedView>(
-    initialMode ? "review" : initialView
+    initialMode ? "review" : initialDeckId ? "decks" : initialView
   )
   const [activeDeckId, setActiveDeckId] = useState<string | null>(
     initialDeckId ?? null
   )
-  const [activeDeckStartStudy, setActiveDeckStartStudy] = useState(false)
+  const [activeDeckStartStudy, setActiveDeckStartStudy] = useState(
+    Boolean(initialDeckId && initialView === "review")
+  )
   const [activeDeckStudyAll, setActiveDeckStudyAll] = useState(false)
   const [deckDialogOpen, setDeckDialogOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -687,6 +692,33 @@ export function FsrsDeckClient({
     rateCard,
     handleToggleFavorite,
   ])
+
+  const saveDeckToPreparation = useMutation({
+    mutationFn: async (deck: StudyDeckSummary) => {
+      const res = await api.post<{ item?: { id: string } }>("/preparation", {
+        kind: "REVIEW",
+        deckId: deck.id,
+      })
+      return { deck, id: res.data?.item?.id }
+    },
+    onSuccess: ({ deck, id }) => {
+      if (preparationSaved && id) {
+        preparationSaved.markSavedLocally({ kind: "REVIEW", deckId: deck.id }, id)
+      }
+      void queryClient.invalidateQueries({ queryKey: ["preparation"] })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.workspaceSummary(true),
+      })
+      toast.success("আমার প্রস্তুতিতে যোগ করা হয়েছে")
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : "যোগ করা যায়নি। আবার চেষ্টা করুন।"
+      )
+    },
+  })
 
   const openDeck = (deckId: string, startStudy = false, studyAll = false) => {
     setActiveDeckStartStudy(startStudy)
@@ -1197,6 +1229,28 @@ export function FsrsDeckClient({
                                     >
                                       <Layers aria-hidden="true" />
                                       Manage cards
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      disabled={
+                                        saveDeckToPreparation.isPending ||
+                                        Boolean(
+                                          preparationSaved?.isActiveSaved({
+                                            kind: "REVIEW",
+                                            deckId: deck.id,
+                                          })
+                                        )
+                                      }
+                                      onClick={() =>
+                                        saveDeckToPreparation.mutate(deck)
+                                      }
+                                    >
+                                      <ClipboardPlus aria-hidden="true" />
+                                      {preparationSaved?.isActiveSaved({
+                                        kind: "REVIEW",
+                                        deckId: deck.id,
+                                      })
+                                        ? "প্রস্তুতিতে আছে"
+                                        : "আমার প্রস্তুতিতে রাখুন"}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       onClick={() =>

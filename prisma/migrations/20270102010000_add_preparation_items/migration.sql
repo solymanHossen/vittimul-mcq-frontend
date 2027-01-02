@@ -1,0 +1,20 @@
+CREATE TABLE `preparation_items` (
+  `id` VARCHAR(30) NOT NULL,
+  `userId` VARCHAR(30) NOT NULL,
+  `kind` VARCHAR(16) NOT NULL,
+  `configKey` VARCHAR(191) NOT NULL,
+  `subjectId` VARCHAR(30) NULL,
+  `topicId` VARCHAR(30) NULL,
+  `examId` VARCHAR(30) NULL,
+  `deckId` VARCHAR(30) NULL,
+  `questionCount` SMALLINT NULL,
+  `difficulty` SMALLINT NULL,
+  `completed` BOOLEAN NOT NULL DEFAULT false,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3) NOT NULL,
+  UNIQUE INDEX `preparation_items_userId_configKey_key` (`userId`, `configKey`),
+  INDEX `preparation_items_userId_completed_createdAt_idx` (`userId`, `completed`, `createdAt` DESC),
+  INDEX `preparation_items_userId_kind_createdAt_idx` (`userId`, `kind`, `createdAt` DESC),
+  PRIMARY KEY (`id`),
+  CONSTRAINT `preparation_items_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

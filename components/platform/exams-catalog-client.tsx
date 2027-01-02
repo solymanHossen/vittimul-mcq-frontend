@@ -1,5 +1,6 @@
 "use client"
 
+import { SaveToPreparationButton } from "@/components/platform/save-to-preparation-button"
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
@@ -370,28 +371,31 @@ export function ExamsCatalogClient({
                             ))}
                         </div>
 
-                        <Badge
-                          className={cn(
-                            "shrink-0 gap-1 rounded-md border px-2 py-0.5 text-[13px] font-medium",
-                            isLive
-                              ? "border-destructive/25 bg-destructive-subtle text-destructive-text"
-                              : isUpcoming
-                                ? "border-warning/25 bg-warning-subtle text-warning"
-                                : "border-border bg-muted/50 text-muted-foreground"
-                          )}
-                        >
-                          {isLive && (
-                            <span
-                              aria-hidden="true"
-                              className="size-1.5 rounded-full bg-destructive"
-                            />
-                          )}
-                          {isUpcoming
-                            ? "Upcoming"
-                            : isLive
-                              ? "Live"
-                              : "Practice"}
-                        </Badge>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Badge
+                            className={cn(
+                              "shrink-0 gap-1 rounded-md border px-2 py-0.5 text-[13px] font-medium",
+                              isLive
+                                ? "border-destructive/25 bg-destructive-subtle text-destructive-text"
+                                : isUpcoming
+                                  ? "border-warning/25 bg-warning-subtle text-warning"
+                                  : "border-border bg-muted/50 text-muted-foreground"
+                            )}
+                          >
+                            {isLive && (
+                              <span
+                                aria-hidden="true"
+                                className="size-1.5 rounded-full bg-destructive"
+                              />
+                            )}
+                            {isUpcoming
+                              ? "Upcoming"
+                              : isLive
+                                ? "Live"
+                                : "Practice"}
+                          </Badge>
+                          <SaveToPreparationButton item={{ kind: "EXAM", examId: exam.id }} title={exam.title} />
+                        </div>
                       </div>
 
                       {/* Title & Schedule Subtitle */}

@@ -169,6 +169,16 @@ export const queryKeys = {
     all: ["read-status"] as const,
     type: (entityType: string) => ["read-status", entityType] as const,
   },
+  preparation: {
+    all: ["preparation"] as const,
+    keys: ["preparation", "keys"] as const,
+    list: (params: {
+      kind?: string
+      status?: string
+      q?: string
+      page?: number
+    }) => ["preparation", "list", params] as const,
+  },
   smartSearch: (q: string, scope: string) =>
     ["smart-search", q, scope] as const,
   admin: {

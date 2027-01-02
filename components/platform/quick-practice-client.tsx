@@ -12,6 +12,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import { SaveToPreparationButton } from "@/components/platform/save-to-preparation-button"
 import { cn } from "@/lib/utils"
 import { getSubjectVisual } from "@/lib/subject-icons"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -186,22 +187,49 @@ function getSprintMinutes(count: number): number {
 
 export function QuickPracticeClient({
   initialSearch = "",
+  initialSubjectId,
+  initialTopicId,
+  initialCount,
+  initialDifficulty,
 }: {
   initialSearch?: string
+  initialSubjectId?: string
+  initialTopicId?: string
+  initialCount?: number
+  initialDifficulty?: string
 }) {
   const router = useRouter()
   const [search, setSearch] = useState(initialSearch)
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useResettablePage(debouncedSearch)
   const [chapterSearch, setChapterSearch] = useState("")
-  const [chapterSprintCount, setChapterSprintCount] = useState<number>(5)
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
-    null
+  const [chapterSprintCount, setChapterSprintCount] = useState<number>(() =>
+    initialCount &&
+    (CHAPTER_SPRINT_COUNTS as readonly number[]).includes(initialCount)
+      ? initialCount
+      : 5
   )
-  const [activeSprint, setActiveSprint] = useState<number>(10)
-  const [sprintSubjectId, setSprintSubjectId] = useState<string>("ALL")
-  const [sprintDifficulty, setSprintDifficulty] =
-    useState<SprintDifficulty>("ALL")
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
+    () => (initialSubjectId && initialTopicId ? initialSubjectId : null)
+  )
+  const [activeSprint, setActiveSprint] = useState<number>(() =>
+    initialCount && (SPRINT_COUNTS as readonly number[]).includes(initialCount)
+      ? initialCount
+      : 10
+  )
+  const [sprintSubjectId, setSprintSubjectId] = useState<string>(
+    () => initialSubjectId || "ALL"
+  )
+  const [sprintDifficulty, setSprintDifficulty] = useState<SprintDifficulty>(
+    () =>
+      initialDifficulty === "1" ||
+      initialDifficulty === "3" ||
+      initialDifficulty === "4"
+        ? initialDifficulty
+        : initialDifficulty === "5"
+          ? "4"
+          : "ALL"
+  )
   const launchLock = useRef(false)
   const [sprintMode, setSprintMode] = useState<SprintMode>("TIMED")
 
@@ -291,8 +319,11 @@ export function QuickPracticeClient({
   const launchSubjects = useMemo(() => getSubjects(catalog), [catalog])
 
   const selectedSubject = useMemo(
-    () => subjects.find((s) => s.id === selectedSubjectId) ?? null,
-    [subjects, selectedSubjectId]
+    () =>
+      (launchSubjects.find((s) => s.id === selectedSubjectId) ??
+        subjects.find((s) => s.id === selectedSubjectId)) ||
+      null,
+    [launchSubjects, subjects, selectedSubjectId]
   )
 
   const sprintSubject = useMemo(
@@ -557,7 +588,16 @@ export function QuickPracticeClient({
               </Badge>
             }
             actions={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <SaveToPreparationButton
+                  item={{
+                    kind: "PRACTICE",
+                    subjectId: selectedSubject.id,
+                    questionCount: chapterSprintCount,
+                  }}
+                  title={selectedSubject.name}
+                  showLabel
+                />
                 <Button
                   type="button"
                   variant="outline"
@@ -638,18 +678,28 @@ export function QuickPracticeClient({
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {filteredChapters.map((topic, idx) => {
+              {[...filteredChapters]
+                .sort((a, b) => {
+                  if (!initialTopicId) return 0
+                  if (a.id === initialTopicId) return -1
+                  if (b.id === initialTopicId) return 1
+                  return 0
+                })
+                .map((topic, idx) => {
                 const knownMastery = masteryByTopic.has(topic.id)
                 const mastery = masteryByTopic.get(topic.id) ?? 0
                 const quickTopicKey = `topic_${topic.id}`
                 const isLaunching = quickLaunchingId === quickTopicKey
+                const isFocusedChapter = initialTopicId === topic.id
                 return (
                   <article
                     key={topic.id}
                     className={cn(
                       CARD_SURFACE_CLASS,
                       CARD_INTERACTIVE_CLASS,
-                      "flex min-w-0 flex-col justify-between gap-4 p-5"
+                      "flex min-w-0 flex-col justify-between gap-4 p-5",
+                      isFocusedChapter &&
+                        "border-primary/50 ring-1 ring-primary/25"
                     )}
                   >
                     <div className="flex flex-col gap-3">
@@ -657,12 +707,23 @@ export function QuickPracticeClient({
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-xs font-extrabold text-accent-text tabular-nums">
                           {String(topic.order || idx + 1).padStart(2, "0")}
                         </span>
-                        <Badge
-                          variant={knownMastery ? "accent" : "outline"}
-                          className="tabular-nums"
-                        >
-                          {knownMastery ? `${mastery}%` : "New"}
-                        </Badge>
+                        <div className="flex items-center gap-1.5">
+                          <Badge
+                            variant={knownMastery ? "accent" : "outline"}
+                            className="tabular-nums"
+                          >
+                            {knownMastery ? `${mastery}%` : "New"}
+                          </Badge>
+                          <SaveToPreparationButton
+                            item={{
+                              kind: "PRACTICE",
+                              subjectId: selectedSubject.id,
+                              topicId: topic.id,
+                              questionCount: chapterSprintCount,
+                            }}
+                            title={topic.name}
+                          />
+                        </div>
                       </div>
 
                       <div className="flex flex-col gap-1">
@@ -930,24 +991,41 @@ export function QuickPracticeClient({
                   Wrong answers deduct 0.50 marks.
                 </p>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    disabled={quickLaunchingId !== null}
-                    className="h-11 rounded-xl text-sm"
-                    onClick={() =>
-                      openModal({
-                        title: sprintSubject
-                          ? `${sprintSubject.name} Custom Test`
-                          : "Custom Test",
-                        subjectId: sprintSubject?.id,
-                        showSelectors: true,
-                      })
-                    }
-                  >
-                    <Layers data-icon="inline-start" aria-hidden="true" />
-                    Choose a chapter
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      disabled={quickLaunchingId !== null}
+                      className="h-11 rounded-xl text-sm"
+                      onClick={() =>
+                        openModal({
+                          title: sprintSubject
+                            ? `${sprintSubject.name} Custom Test`
+                            : "Custom Test",
+                          subjectId: sprintSubject?.id,
+                          showSelectors: true,
+                        })
+                      }
+                    >
+                      <Layers data-icon="inline-start" aria-hidden="true" />
+                      Choose a chapter
+                    </Button>
+                    {sprintSubject && (
+                      <SaveToPreparationButton
+                        item={{
+                          kind: "PRACTICE",
+                          subjectId: sprintSubject.id,
+                          questionCount: activeSprint,
+                          ...(sprintDifficulty !== "ALL"
+                            ? { difficulty: Number(sprintDifficulty) }
+                            : {}),
+                        }}
+                        title={`${sprintSubject.name} (${activeSprint} Qs)`}
+                        showLabel
+                        className="h-11"
+                      />
+                    )}
+                  </div>
                   <Button
                     variant="ghost"
                     size="lg"
