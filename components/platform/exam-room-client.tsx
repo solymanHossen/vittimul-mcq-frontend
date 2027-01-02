@@ -1988,7 +1988,7 @@ export function ExamRoomClient({
             isExpanded ? "top-0" : "top-16"
           )}
         >
-          <div className="flex items-center justify-between gap-2 px-2 py-1.5 md:gap-3 md:px-6 md:py-2.5">
+          <div className="flex items-center justify-between gap-1 px-1.5 py-0.5 md:gap-3 md:px-6 md:py-2.5">
             <div className="sr-only md:not-sr-only md:flex md:min-w-0 md:flex-1 md:items-center md:justify-start md:gap-2">
               <h1 className="min-w-0 font-display text-sm leading-snug font-extrabold tracking-tight text-foreground md:truncate md:font-bold">
                 {examTitle}
@@ -2003,7 +2003,7 @@ export function ExamRoomClient({
               <div
                 aria-label="Remaining time"
                 className={cn(
-                  "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md px-1 text-sm font-extrabold tabular-nums md:h-8 md:px-2 md:font-bold",
+                  "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md px-1 text-sm font-extrabold tabular-nums md:h-8 md:px-2 md:font-bold",
                   isLowTime
                     ? "bg-destructive-subtle text-destructive-text"
                     : "text-foreground"
@@ -2039,7 +2039,7 @@ export function ExamRoomClient({
                     title="Filter & Jump to Question"
                     aria-label="Filter exam questions"
                     className={cn(
-                      "relative size-11 shrink-0 rounded-lg md:size-8 md:rounded-md",
+                      "relative order-first size-10 shrink-0 rounded-lg md:order-none md:size-8 md:rounded-md",
                       liveFilter !== "ALL"
                         ? "bg-accent text-accent-text hover:bg-accent"
                         : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -2055,7 +2055,7 @@ export function ExamRoomClient({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent
-                  align="end"
+                  align={isMobile ? "start" : "end"}
                   collisionPadding={8}
                   sideOffset={6}
                   className="max-h-[min(70dvh,var(--radix-popover-content-available-height))] w-72 max-w-[calc(100vw-1rem)] gap-2.5 overflow-y-auto overscroll-y-contain rounded-xl border border-border/70 bg-popover p-3 shadow-lg sm:w-80"
@@ -2065,10 +2065,6 @@ export function ExamRoomClient({
                     <p className="text-xs font-semibold text-muted-foreground">প্রতি প্রশ্ন +{formatCentiMarks(marksPerCorrectCenti)} · ভুল −{formatCentiMarks(negativeMarkCenti)}</p>
                     <div className="flex flex-wrap items-center gap-2">
                       <ReadingComfortPopover compact />
-                      <Button type="button" size="sm" variant="outline" onClick={() => void toggleFullscreen()} className="h-9 rounded-lg px-2.5 text-xs font-bold">
-                        {isExpanded ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
-                        {isExpanded ? "Normal view" : "Focus view"}
-                      </Button>
                       {selectedExamMode === "OMR" && <Button type="button" size="sm" variant="outline" onClick={() => setOmrSheetOpen(true)} className="h-9 rounded-lg px-2.5 text-xs"><Printer aria-hidden="true" />OMR sheet</Button>}
                     </div>
                   </div>
@@ -2181,16 +2177,16 @@ export function ExamRoomClient({
                 </PopoverContent>
               </Popover>
 
-              <div className="hidden items-center gap-1 md:flex">
-              <ReadingComfortPopover compact />
-
+              <div className="hidden md:block">
+                <ReadingComfortPopover compact />
+              </div>
               <Button
                 type="button"
                 size="icon-xs"
                 variant="ghost"
-                className="size-8 rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                title={isExpanded ? "Exit Fullscreen" : "Fullscreen"}
-                aria-label={isExpanded ? "Exit Fullscreen" : "Fullscreen"}
+                className="size-10 shrink-0 rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground md:size-8 md:rounded-md"
+                title={isMobile ? (isExpanded ? "Normal view" : "Focus view") : (isExpanded ? "Exit Fullscreen" : "Fullscreen")}
+                aria-label={isMobile ? (isExpanded ? "Normal view" : "Focus view") : (isExpanded ? "Exit Fullscreen" : "Fullscreen")}
                 aria-pressed={isExpanded}
                 onClick={() => void toggleFullscreen()}
               >
@@ -2201,14 +2197,12 @@ export function ExamRoomClient({
                 )}
               </Button>
 
-              </div>
-
               <Button
                 type="button"
                 size="xs"
                 onClick={handleRequestSubmit}
                 disabled={submitting}
-                className="ml-1 h-11 shrink-0 rounded-lg px-4 text-sm font-extrabold md:h-8 md:rounded-md md:px-3.5 md:font-bold"
+                className="ml-1 h-9 shrink-0 rounded-lg px-3 text-sm font-extrabold md:h-8 md:rounded-md md:px-3.5 md:font-bold"
               >
                 {submitting && <Spinner data-icon="inline-start" />}
                 {submitting ? "Submitting..." : "Submit"}
