@@ -106,7 +106,6 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Progress } from "@/components/ui/progress"
 import {
   Select,
   SelectContent,
@@ -501,10 +500,6 @@ export function PreparationClient() {
   const counts = list.data?.counts
   const remainingCount = counts ? Math.max(0, counts.all - counts.completed) : 0
   const pinnedCount = counts?.pinned ?? 0
-  const completionPct =
-    counts && counts.all > 0
-      ? Math.round((counts.completed / counts.all) * 100)
-      : 0
 
   const kindOptions: Array<{
     value: "ALL" | PreparationKind
@@ -569,11 +564,6 @@ export function PreparationClient() {
     kind !== "ALL" || pinnedOnly || Boolean(debouncedSearch)
 
   const items = list.data?.items ?? []
-  const nextUpItem =
-    status === "active" && !hasChipFilters
-      ? (items.find((item) => !item.completed && item.available !== false) ??
-        null)
-      : null
 
   const shouldGroupPinned =
     status === "active" &&
@@ -834,54 +824,76 @@ export function PreparationClient() {
 
   return (
     <TooltipProvider>
-      <div lang="bn" className="flex w-full min-w-0 flex-col gap-6">
-        {/* Clean Modern Header */}
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-col gap-1">
+      <div lang="bn" className="flex w-full min-w-0 flex-col gap-5">
+        {/* Bold, Minimal Top Header */}
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
               আমার প্রস্তুতি
             </h1>
-            <p className="text-sm font-medium text-muted-foreground sm:text-base">
-              পড়া, পরীক্ষা, অনুশীলন ও প্রশ্নব্যাংক—সব প্রস্তুতি এক জায়গায়।
-            </p>
+            {counts && counts.all > 0 && (
+              <Badge
+                variant={remainingCount === 0 ? "success" : "secondary"}
+                className="tabular-nums"
+              >
+                {counts.completed}/{counts.all} সম্পন্ন
+              </Badge>
+            )}
           </div>
 
-          <Button onClick={() => openAddDialog()}>
-            <Plus data-icon="inline-start" aria-hidden="true" />
-            যোগ করুন
-          </Button>
+          <div className="flex items-center gap-2">
+            {counts && counts.completed > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={clearCompleted.isPending}
+                onClick={() => clearCompleted.mutate()}
+              >
+                {clearCompleted.isPending ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Trash2 data-icon="inline-start" aria-hidden="true" />
+                )}
+                সম্পন্নগুলো সরান
+              </Button>
+            )}
+            <Button onClick={() => openAddDialog()}>
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              যোগ করুন
+            </Button>
+          </div>
         </header>
 
-        {/* Clean Tabs + Soft Search & Filter Controls */}
+        {/* Single Balanced Control Bar (Zero Dead Space, Zero Double Lines) */}
         <section
           aria-label="আমার প্রস্তুতি ফিল্টার"
           className="flex flex-col gap-3"
         >
-          <div className="flex flex-col gap-3 border-b border-border pb-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            <div className="flex flex-wrap items-center gap-2">
               <Tabs value={status} onValueChange={setStatus}>
                 <TabsList
-                  variant="line"
                   aria-label="প্রস্তুতির অবস্থা"
-                  className="border-b-0"
+                  className="h-11 rounded-xl p-1"
                 >
                   <TabsTrigger
                     value="active"
-                    className="px-3 text-sm font-extrabold sm:text-base"
+                    className="h-9 rounded-lg px-4 text-sm font-extrabold"
                   >
-                    বাকি{counts ? ` (${remainingCount})` : ""}
+                    বাকি{counts ? ` ${remainingCount}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="completed"
-                    className="px-3 text-sm font-extrabold sm:text-base"
+                    className="h-9 rounded-lg px-4 text-sm font-extrabold"
                   >
-                    সম্পন্ন{counts ? ` (${counts.completed})` : ""}
+                    সম্পন্ন{counts ? ` ${counts.completed}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="all"
-                    className="px-3 text-sm font-extrabold sm:text-base"
+                    className="h-9 rounded-lg px-4 text-sm font-extrabold"
                   >
-                    সব{counts ? ` (${counts.all})` : ""}
+                    সব{counts ? ` ${counts.all}` : ""}
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -889,19 +901,20 @@ export function PreparationClient() {
               {pinnedCount > 0 && (
                 <Toggle
                   variant="surface"
-                  size="sm"
+                  size="lg"
                   pressed={pinnedOnly}
                   onPressedChange={setPinnedOnly}
                   aria-label="শুধু আজকের ফোকাস দেখুন"
+                  className="h-11 rounded-xl px-3.5 text-sm font-extrabold"
                 >
                   <Pin aria-hidden="true" />
-                  ফোকাস ({pinnedCount})
+                  ফোকাস {pinnedCount}
                 </Toggle>
               )}
             </div>
 
-            <div className="flex flex-1 items-center gap-2 lg:max-w-md lg:justify-end">
-              <InputGroup className="h-10 flex-1 border-border bg-card shadow-2xs">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <InputGroup className="h-11 flex-1 rounded-xl border-border bg-card shadow-2xs">
                 <InputGroupAddon align="inline-start">
                   <Search aria-hidden="true" />
                 </InputGroupAddon>
@@ -910,6 +923,7 @@ export function PreparationClient() {
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="বিষয়, পরীক্ষা বা নোট খুঁজুন…"
                   aria-label="প্রস্তুতির তালিকায় খুঁজুন"
+                  className="text-sm font-semibold"
                 />
                 {search && (
                   <InputGroupAddon align="inline-end">
@@ -932,6 +946,7 @@ export function PreparationClient() {
                   <Button
                     type="button"
                     variant={activeFacetCount > 0 ? "outline-primary" : "outline"}
+                    className="h-11 px-4"
                   >
                     <SlidersHorizontal
                       data-icon="inline-start"
@@ -1093,85 +1108,6 @@ export function PreparationClient() {
           )}
         </section>
 
-        {/* Calm Modern Focus & Progress Summary Banner (Spaced Review style) */}
-        {counts && counts.all > 0 && !hasChipFilters && (
-          <Card size="sm">
-            <CardContent className="flex flex-col gap-4 py-1 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-center gap-4">
-                <ItemMedia
-                  variant="icon"
-                  tone={remainingCount === 0 ? "success" : "accent"}
-                  aria-hidden="true"
-                >
-                  {remainingCount === 0 ? <Check /> : <ClipboardList />}
-                </ItemMedia>
-
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <p
-                    aria-live="polite"
-                    className="font-display text-lg leading-snug font-extrabold text-foreground sm:text-xl"
-                  >
-                    {remainingCount > 0
-                      ? `${remainingCount}টি প্রস্তুতি কাজ বাকি আছে`
-                      : "সব প্রস্তুতি কাজ সম্পন্ন হয়েছে"}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3 text-sm font-semibold text-muted-foreground tabular-nums">
-                    <span>
-                      {counts.completed}/{counts.all} সম্পন্ন ({completionPct}%)
-                    </span>
-                    <Progress
-                      value={completionPct}
-                      label="প্রস্তুতি সম্পন্ন হওয়ার হার"
-                      className="h-1.5 w-28"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {counts.completed > 0 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={clearCompleted.isPending}
-                    onClick={() => clearCompleted.mutate()}
-                  >
-                    {clearCompleted.isPending ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : (
-                      <Trash2 data-icon="inline-start" aria-hidden="true" />
-                    )}
-                    সম্পন্নগুলো সরান
-                  </Button>
-                )}
-
-                {nextUpItem &&
-                  (nextUpItem.kind === "PRACTICE" ||
-                  nextUpItem.kind === "MISTAKES" ? (
-                    <Button
-                      disabled={launchingId !== null}
-                      onClick={() => void launchDrill(nextUpItem)}
-                    >
-                      {launchingId === nextUpItem.id && (
-                        <Spinner data-icon="inline-start" />
-                      )}
-                      এখনই শুরু করুন
-                      <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                    </Button>
-                  ) : (
-                    <Button asChild>
-                      <Link href={nextUpItem.href}>
-                        এখনই শুরু করুন
-                        <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                      </Link>
-                    </Button>
-                  ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
         {/* Main Content */}
         {list.isPending && !list.data ? (
           <ItemGroup role="status" aria-label="প্রস্তুতির তালিকা লোড হচ্ছে">
@@ -1224,12 +1160,16 @@ export function PreparationClient() {
                     {counts?.all
                       ? activeKindMeta
                         ? `“${activeKindMeta.label}” তালিকায় কোনো কাজ নেই`
-                        : "এখানে কোনো কাজ নেই"
+                        : status === "active"
+                          ? "সব কাজ সম্পন্ন হয়েছে"
+                          : "এখানে কোনো কাজ নেই"
                       : "আপনার প্রস্তুতি তালিকা ফাঁকা"}
                   </EmptyTitle>
                   <EmptyDescription>
                     {counts?.all
-                      ? "নতুন কাজ যোগ করুন অথবা অন্য ফিল্টার দেখুন।"
+                      ? status === "active" && !hasChipFilters
+                        ? "নতুন প্রস্তুতি কাজ যোগ করুন অথবা সম্পন্ন তালিকা দেখুন।"
+                        : "নতুন কাজ যোগ করুন অথবা অন্য ফিল্টার দেখুন।"
                       : "পড়া, পরীক্ষা বা অনুশীলন যোগ করে আজকের পরিকল্পনা শুরু করুন।"}
                   </EmptyDescription>
                 </EmptyHeader>
@@ -1241,7 +1181,15 @@ export function PreparationClient() {
                         ? `${activeKindMeta.label} যোগ করুন`
                         : "যোগ করুন"}
                     </Button>
-                    {counts?.all && hasFiltersActive ? (
+                    {counts?.all && status === "active" && !hasChipFilters ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setStatus("completed")}
+                      >
+                        সম্পন্ন কাজ দেখুন ({counts.completed})
+                      </Button>
+                    ) : counts?.all && hasFiltersActive ? (
                       <Button
                         type="button"
                         variant="outline"
@@ -1259,12 +1207,12 @@ export function PreparationClient() {
         ) : shouldGroupPinned ? (
           <div
             className={cn(
-              "flex flex-col gap-6 transition-opacity",
+              "flex flex-col gap-5 transition-opacity",
               list.isFetching && "opacity-60"
             )}
           >
             <section aria-label="আজকের ফোকাস" className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
                 <h2 className="font-display text-lg font-extrabold text-foreground">
                   আজকের ফোকাস
                 </h2>
@@ -1276,9 +1224,9 @@ export function PreparationClient() {
             </section>
 
             <section aria-label="বাকি কাজ" className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
                 <h2 className="font-display text-lg font-extrabold text-foreground">
-                  অন্যান্য প্রস্তুতি
+                  বাকি কাজ
                 </h2>
                 <Badge variant="secondary" className="tabular-nums">
                   {regularItems.length}
