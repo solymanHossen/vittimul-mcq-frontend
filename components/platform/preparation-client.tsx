@@ -654,6 +654,9 @@ export function PreparationClient() {
       (update.isPending && update.variables?.id === item.id) ||
       (remove.isPending && remove.variables === item.id)
 
+    const highlighted = !item.completed && !unavailable &&
+      (item.pinned || item.targetDateIso === todayIso)
+
     const toneStyle = KIND_TONE_STYLES[details.tone]
     const hasMastery =
       (item.kind === "STUDY" || item.kind === "PRACTICE") &&
@@ -694,14 +697,14 @@ export function PreparationClient() {
         className={cn(
           "relative h-full min-h-68 gap-3 rounded-2xl border-border/75 bg-surface-elevated pt-4 shadow-none transition-colors duration-150 motion-reduce:transition-none",
           !unavailable && "hover:border-primary/35",
-          item.pinned && !item.completed && !unavailable && "border-primary/40",
+          highlighted && "border-primary/40 bg-linear-to-br from-sky-100/80 via-blue-50/70 to-surface-elevated shadow-[0_4px_18px_-8px_rgba(0,111,188,0.25)] hover:border-primary/60 dark:from-primary/20 dark:via-primary/10 dark:to-surface-elevated dark:shadow-none",
           unavailable && "border-warning/35 bg-surface-elevated/80 shadow-none"
         )}
       >
-        {item.pinned && !item.completed && !unavailable && (
+        {highlighted && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-linear-to-r from-primary via-primary/75 to-primary/15"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-linear-to-r from-primary via-sky-400 to-cyan-200 dark:to-primary/30"
           />
         )}
 
