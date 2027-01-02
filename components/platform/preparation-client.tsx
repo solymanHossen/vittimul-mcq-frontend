@@ -692,7 +692,7 @@ export function PreparationClient() {
       <Card
         key={item.id}
         className={cn(
-          "relative gap-3 rounded-2xl border-border/75 bg-surface-elevated pt-4 shadow-none transition-colors duration-150 motion-reduce:transition-none",
+          "relative h-full min-h-68 gap-3 rounded-2xl border-border/75 bg-surface-elevated pt-4 shadow-none transition-colors duration-150 motion-reduce:transition-none",
           !unavailable && "hover:border-primary/35",
           item.pinned && !item.completed && !unavailable && "border-primary/40",
           unavailable && "border-warning/35 bg-surface-elevated/80 shadow-none"
@@ -850,14 +850,14 @@ export function PreparationClient() {
           <div className="flex min-w-0 flex-col gap-1">
             <CardTitle
               className={cn(
-                "font-display text-lg leading-[1.5] font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground",
+                "min-h-[3em] font-display text-lg leading-[1.5] font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground",
                 unavailable && "text-muted-foreground"
               )}
             >
               {item.title}
             </CardTitle>
 
-            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm leading-relaxed font-medium text-muted-foreground">
+            <div className="flex min-h-11 min-w-0 flex-wrap content-start items-center gap-x-1.5 gap-y-1 text-sm leading-relaxed font-medium text-muted-foreground">
               <span className="shrink-0 text-foreground/85">
                 {details.label}
               </span>
@@ -1051,7 +1051,7 @@ export function PreparationClient() {
           </CardContent>
         )}
 
-        <CardFooter className="justify-between gap-2 border-t border-border/50 bg-transparent px-4 pt-3 pb-3">
+        <CardFooter className="mt-auto min-h-16 justify-between gap-2 border-t border-border/50 bg-transparent px-4 pt-3 pb-3">
           {showReadyBanner ? (
             <Button
               type="button"
@@ -1584,7 +1584,7 @@ export function PreparationClient() {
           <div
             role="status"
             aria-label="Loading preparation list"
-            className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-start gap-3.5"
+            className="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-stretch gap-3.5"
           >
             {[1, 2, 3, 4].map((id) => (
               <Card
@@ -1718,7 +1718,7 @@ export function PreparationClient() {
                   {pinnedItems.length}
                 </Badge>
               </div>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-start gap-3.5">
+              <div className="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-stretch gap-3.5">
                 {pinnedItems.map(renderCard)}
               </div>
             </section>
@@ -1738,7 +1738,7 @@ export function PreparationClient() {
                   {regularItems.length}
                 </Badge>
               </div>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-start gap-3.5">
+              <div className="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-stretch gap-3.5">
                 {regularItems.map(renderCard)}
               </div>
             </section>
@@ -1747,7 +1747,7 @@ export function PreparationClient() {
           <section
             aria-label="My Preparation list"
             className={cn(
-              "grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-start gap-3.5 transition-opacity",
+              "grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-stretch gap-3.5 transition-opacity",
               list.isFetching && "opacity-60"
             )}
           >
