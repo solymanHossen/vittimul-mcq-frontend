@@ -31,6 +31,7 @@ import {
   readingFontClass,
   readingSurfaceClass,
 } from "@/lib/bangla"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { useWorkspaceStore } from "@/stores/use-workspace-store"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks, recordOptionSelection } from "@/lib/engine/scoring"
@@ -256,6 +257,8 @@ export function ExamRoomClient({
   const [submitting, setSubmitting] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const isMobile = useIsMobile()
+  const [normalViewAttemptId, setNormalViewAttemptId] = useState<string | null>(null)
   const [error, setError] = useState("")
   const [result, setResult] = useState<SubmitAttemptResponse | null>(
     initialResult
@@ -573,15 +576,18 @@ export function ExamRoomClient({
     }
   }, [])
 
+  const mobileImmersive = isMobile && Boolean(attemptId) && attemptId !== normalViewAttemptId && !result && !loading && questions.length > 0
+  const isExpanded = isFullscreen || mobileImmersive
+
   // Lock body scroll while immersive fullscreen overlay is active
   useEffect(() => {
-    if (!isFullscreen) return
+    if (!isExpanded) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
     return () => {
       document.body.style.overflow = previousOverflow
     }
-  }, [isFullscreen])
+  }, [isExpanded])
 
   const exitNativeFullscreen = useCallback(async () => {
     try {
@@ -594,6 +600,13 @@ export function ExamRoomClient({
   }, [])
 
   const toggleFullscreen = useCallback(async () => {
+    if (isMobile) {
+      setNormalViewAttemptId(mobileImmersive ? attemptId : null)
+      setIsFullscreen(false)
+      await exitNativeFullscreen()
+      setFilterPopoverOpen(false)
+      return
+    }
     if (isFullscreen) {
       setIsFullscreen(false)
       await exitNativeFullscreen()
@@ -608,7 +621,7 @@ export function ExamRoomClient({
     } catch {
       // Immersive CSS fullscreen overlay remains active even if native API is restricted
     }
-  }, [isFullscreen, exitNativeFullscreen])
+  }, [isFullscreen, isMobile, mobileImmersive, attemptId, exitNativeFullscreen])
 
   const performSubmit = useCallback(
     async (status: "SUBMITTED" | "AUTO_SUBMITTED" = "SUBMITTED") => {
@@ -1950,11 +1963,12 @@ export function ExamRoomClient({
 
   return (
     <div
-      data-fullscreen={isFullscreen ? "true" : "false"}
+      data-fullscreen={isExpanded ? "true" : "false"}
+      data-exam-immersive={mobileImmersive ? "true" : undefined}
       className={cn(
         "min-w-0",
-        isFullscreen
-          ? "fixed inset-0 z-50 overflow-y-auto bg-background p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-4 md:py-5"
+        isExpanded
+          ? "fixed inset-0 z-40 h-dvh overflow-y-auto overscroll-y-contain bg-background px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top,0px)] md:px-4 md:py-5"
           : "py-1 pb-10"
       )}
     >
@@ -1962,7 +1976,7 @@ export function ExamRoomClient({
       <div
         className={cn(
           CARD_SURFACE_CLASS,
-          "mx-auto w-full max-w-2xl min-w-0",
+          "mx-auto w-full max-w-2xl min-w-0 max-md:rounded-xl",
           readingSurfaceClass(readingTheme)
         )}
       >
@@ -1971,7 +1985,7 @@ export function ExamRoomClient({
           data-slot="live-exam-header"
           className={cn(
             "sticky z-20 rounded-t-lg border-b border-border/55 bg-surface-elevated/95 backdrop-blur-md",
-            isFullscreen ? "top-0" : "top-16"
+            isExpanded ? "top-0" : "top-16"
           )}
         >
           <div className="flex items-center justify-between gap-2 px-2 py-1.5 md:gap-3 md:px-6 md:py-2.5">
@@ -2042,18 +2056,20 @@ export function ExamRoomClient({
                 </PopoverTrigger>
                 <PopoverContent
                   align="end"
-                  className="w-72 gap-3 rounded-lg border border-border/70 bg-popover p-3.5 shadow-lg sm:w-80"
+                  collisionPadding={8}
+                  sideOffset={6}
+                  className="max-h-[min(70dvh,var(--radix-popover-content-available-height))] w-72 max-w-[calc(100vw-1rem)] gap-2.5 overflow-y-auto overscroll-y-contain rounded-xl border border-border/70 bg-popover p-3 shadow-lg sm:w-80"
                 >
-                  <div className="space-y-3 border-b border-border/60 pb-3 md:hidden">
-                    <p className="text-base leading-relaxed font-extrabold text-pretty">{examTitle}</p>
+                  <div className="space-y-2 border-b border-border/60 pb-2 md:hidden">
+                    <p title={examTitle} className="line-clamp-2 text-sm leading-snug font-bold text-pretty">{examTitle}</p>
                     <p className="text-xs font-semibold text-muted-foreground">প্রতি প্রশ্ন +{formatCentiMarks(marksPerCorrectCenti)} · ভুল −{formatCentiMarks(negativeMarkCenti)}</p>
                     <div className="flex flex-wrap items-center gap-2">
                       <ReadingComfortPopover compact />
-                      <Button type="button" size="sm" variant="outline" onClick={() => void toggleFullscreen()} className="min-h-11 rounded-lg font-bold">
-                        {isFullscreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
-                        {isFullscreen ? "Leave expanded view" : "Expand exam view"}
+                      <Button type="button" size="sm" variant="outline" onClick={() => void toggleFullscreen()} className="h-9 rounded-lg px-2.5 text-xs font-bold">
+                        {isExpanded ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+                        {isExpanded ? "Normal view" : "Focus view"}
                       </Button>
-                      {selectedExamMode === "OMR" && <Button type="button" size="sm" variant="outline" onClick={() => setOmrSheetOpen(true)} className="min-h-11 rounded-lg"><Printer aria-hidden="true" />OMR sheet</Button>}
+                      {selectedExamMode === "OMR" && <Button type="button" size="sm" variant="outline" onClick={() => setOmrSheetOpen(true)} className="h-9 rounded-lg px-2.5 text-xs"><Printer aria-hidden="true" />OMR sheet</Button>}
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2">
@@ -2173,12 +2189,12 @@ export function ExamRoomClient({
                 size="icon-xs"
                 variant="ghost"
                 className="size-8 rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-                aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-                aria-pressed={isFullscreen}
+                title={isExpanded ? "Exit Fullscreen" : "Fullscreen"}
+                aria-label={isExpanded ? "Exit Fullscreen" : "Fullscreen"}
+                aria-pressed={isExpanded}
                 onClick={() => void toggleFullscreen()}
               >
-                {isFullscreen ? (
+                {isExpanded ? (
                   <Minimize2 aria-hidden="true" />
                 ) : (
                   <Maximize2 aria-hidden="true" />
@@ -2309,7 +2325,7 @@ export function ExamRoomClient({
                   id={`exam-question-${idx}`}
                   onClick={() => setActiveIdx(idx)}
                   onFocusCapture={() => setActiveIdx(idx)}
-                  className={cn("px-4 py-5 sm:px-6 sm:py-6 md:scroll-mt-28", isFullscreen ? "scroll-mt-20" : "scroll-mt-36")}
+                  className={cn("px-4 py-5 sm:px-6 sm:py-6 md:scroll-mt-28", isExpanded ? "scroll-mt-20" : "scroll-mt-36")}
                 >
                   <div className="mb-3.5 flex items-start justify-between gap-3">
                     <h2

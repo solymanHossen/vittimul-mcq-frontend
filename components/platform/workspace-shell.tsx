@@ -1029,7 +1029,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           accountMenuContent={accountMenuContent}
         />
 
-        <SidebarInset data-student-workspace={!isAdminPage ? "true" : undefined} className="min-w-0 bg-background">
+        <SidebarInset data-student-workspace={!isAdminPage ? "true" : undefined} className="min-w-0 bg-background max-md:[&:has([data-exam-immersive=true])>header]:hidden max-md:[&:has([data-exam-immersive=true])>nav]:hidden max-md:[&:has([data-exam-immersive=true])>#main-content]:p-0">
           <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-1 border-b border-border/80 bg-surface-elevated px-2 transition-colors md:gap-2.5 md:px-6 lg:px-7">
             <div className="flex min-w-0 items-center gap-2">
               <SidebarTrigger
