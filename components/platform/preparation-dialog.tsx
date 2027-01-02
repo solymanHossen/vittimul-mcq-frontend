@@ -3,7 +3,20 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowUpRight, Check, Pin, Plus } from "lucide-react"
+import {
+  AlertCircle,
+  ArrowUpRight,
+  BookOpen,
+  Calendar,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  Database,
+  Layers,
+  Pin,
+  Plus,
+  Target,
+} from "lucide-react"
 import { toast } from "sonner"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
@@ -26,33 +39,42 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import {
-  FilterSearchInput,
-  FilterSegmentGroup,
-} from "@/components/ui/filter-toolbar"
+import { FilterSearchInput } from "@/components/ui/filter-toolbar"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 
 type Kind = PreparationCreateInput["kind"]
-const KIND_OPTIONS = [
-  { value: "STUDY", label: "পড়ব" },
-  { value: "EXAM", label: "পরীক্ষা" },
-  { value: "PRACTICE", label: "অনুশীলন" },
-  { value: "PAPER", label: "প্রশ্নব্যাংক" },
-  { value: "MISTAKES", label: "ভুল প্রশ্ন" },
-  { value: "REVIEW", label: "প্রশ্নের সেট" },
+
+const KIND_OPTIONS: Array<{
+  value: Kind
+  label: string
+  icon: typeof BookOpen
+}> = [
+  { value: "STUDY", label: "পড়ব", icon: BookOpen },
+  { value: "EXAM", label: "পরীক্ষা", icon: ClipboardList },
+  { value: "PRACTICE", label: "অনুশীলন", icon: Target },
+  { value: "PAPER", label: "প্রশ্নব্যাংক", icon: Database },
+  { value: "MISTAKES", label: "ভুল প্রশ্ন", icon: AlertCircle },
+  { value: "REVIEW", label: "প্রশ্নের সেট", icon: Layers },
 ]
 
 interface PickerPaperItem {
@@ -78,15 +100,17 @@ function getLocalDateIso(offsetDays = 0): string {
 export function AddPreparationDialog({
   open,
   onOpenChange,
+  initialKind = "STUDY",
   onSaved,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  initialKind?: Kind
   onSaved?: () => void
 }) {
   const queryClient = useQueryClient()
   const savedCtx = usePreparationSaved()
-  const [kind, setKind] = useState<Kind>("STUDY")
+  const [kind, setKind] = useState<Kind>(initialKind)
   const [subjectId, setSubjectId] = useState("")
   const [topicId, setTopicId] = useState("ALL")
   const [mistakeSubjectId, setMistakeSubjectId] = useState("ALL")
@@ -95,6 +119,7 @@ export function AddPreparationDialog({
   const [pinned, setPinned] = useState(false)
   const [targetDate, setTargetDate] = useState("")
   const [note, setNote] = useState("")
+  const [showPlannerDetails, setShowPlannerDetails] = useState(false)
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useResettablePage(`${kind}:${debouncedSearch}`)
@@ -178,6 +203,7 @@ export function AddPreparationDialog({
       setPinned(false)
       setTargetDate("")
       setNote("")
+      setShowPlannerDetails(false)
       onSaved?.()
       onOpenChange(false)
     },
@@ -238,27 +264,33 @@ export function AddPreparationDialog({
     }
   }
 
+  const todayIso = getLocalDateIso(0)
+  const tomorrowIso = getLocalDateIso(1)
+  const plannerExpanded =
+    showPlannerDetails || Boolean(targetDate) || Boolean(note)
+
   const renderPlannerOptions = () => (
-    <div className="flex flex-col gap-3 rounded-xl border border-border/75 bg-muted/25 p-3">
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/35 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-foreground sm:text-sm">
-          <Checkbox
-            checked={pinned}
-            onCheckedChange={(v) => setPinned(Boolean(v))}
-            disabled={create.isPending}
-          />
-          <Pin className="size-3.5 text-primary" aria-hidden="true" />
-          <span>আজকের ফোকাসে পিন করুন</span>
-        </label>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             size="xs"
-            variant={targetDate === getLocalDateIso(0) ? "default" : "outline"}
+            variant={pinned ? "default" : "outline"}
+            aria-pressed={pinned}
+            disabled={create.isPending}
+            onClick={() => setPinned((prev) => !prev)}
+          >
+            <Pin data-icon="inline-start" aria-hidden="true" />
+            আজকের ফোকাস
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant={targetDate === todayIso ? "default" : "outline"}
+            disabled={create.isPending}
             onClick={() =>
-              setTargetDate(
-                targetDate === getLocalDateIso(0) ? "" : getLocalDateIso(0)
-              )
+              setTargetDate(targetDate === todayIso ? "" : todayIso)
             }
           >
             আজ
@@ -266,37 +298,57 @@ export function AddPreparationDialog({
           <Button
             type="button"
             size="xs"
-            variant={targetDate === getLocalDateIso(1) ? "default" : "outline"}
+            variant={targetDate === tomorrowIso ? "default" : "outline"}
+            disabled={create.isPending}
             onClick={() =>
-              setTargetDate(
-                targetDate === getLocalDateIso(1) ? "" : getLocalDateIso(1)
-              )
+              setTargetDate(targetDate === tomorrowIso ? "" : tomorrowIso)
             }
           >
             আগামীকাল
           </Button>
         </div>
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          onClick={() => setShowPlannerDetails((prev) => !prev)}
+          aria-expanded={plannerExpanded}
+          className="text-muted-foreground"
+        >
+          <Calendar data-icon="inline-start" aria-hidden="true" />
+          তারিখ ও নোট
+          <ChevronDown
+            data-icon="inline-end"
+            aria-hidden="true"
+            className={cn(
+              "transition-transform duration-150",
+              plannerExpanded && "rotate-180"
+            )}
+          />
+        </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <Input
-          type="date"
-          aria-label="লক্ষ্য তারিখ"
-          value={targetDate}
-          onChange={(e) => setTargetDate(e.target.value)}
-          disabled={create.isPending}
-          className="h-10 rounded-lg bg-surface-elevated text-sm font-semibold"
-        />
-        <Input
-          maxLength={280}
-          aria-label="ব্যক্তিগত নোট"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          disabled={create.isPending}
-          placeholder="ছোট নোট (ঐচ্ছিক)"
-          className="h-10 rounded-lg bg-surface-elevated text-sm"
-        />
-      </div>
+      {plannerExpanded && (
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <Input
+            type="date"
+            aria-label="লক্ষ্য তারিখ"
+            value={targetDate}
+            onChange={(e) => setTargetDate(e.target.value)}
+            disabled={create.isPending}
+            className="h-10 rounded-lg bg-surface-elevated text-sm font-semibold"
+          />
+          <Input
+            maxLength={280}
+            aria-label="ব্যক্তিগত নোট"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            disabled={create.isPending}
+            placeholder="ছোট নোট (ঐচ্ছিক)"
+            className="h-10 rounded-lg bg-surface-elevated text-sm"
+          />
+        </div>
+      )}
     </div>
   )
 
@@ -312,29 +364,47 @@ export function AddPreparationDialog({
       }}
     >
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-4 sm:max-w-xl sm:p-5"
+        className="max-h-11/12 overflow-y-auto rounded-xl p-5 sm:max-w-xl"
         showCloseButton={!create.isPending}
       >
         <DialogHeader>
-          <DialogTitle className="text-2xl font-extrabold">
+          <DialogTitle className="font-display text-xl font-extrabold sm:text-2xl">
             প্রস্তুতিতে যোগ করুন
           </DialogTitle>
           <DialogDescription>
-            একবার বেছে রাখুন, পরে এখান থেকেই শুরু করুন।
+            একবার বেছে রাখুন, পরে এখান থেকেই সরাসরি শুরু করুন।
           </DialogDescription>
         </DialogHeader>
 
-        <FilterSegmentGroup
+        <ToggleGroup
+          type="single"
           value={kind}
           onValueChange={(value) => {
-            setKind(value as Kind)
-            setSearch("")
-            create.reset()
+            if (value) {
+              setKind(value as Kind)
+              setSearch("")
+              create.reset()
+            }
           }}
-          options={KIND_OPTIONS}
-          ariaLabel="কী যোগ করবেন"
-          className="w-full"
-        />
+          aria-label="কী যোগ করবেন"
+          className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3"
+        >
+          {KIND_OPTIONS.map((option) => {
+            const Icon = option.icon
+            return (
+              <ToggleGroupItem
+                key={option.value}
+                value={option.value}
+                className="flex h-11 w-full items-center justify-start gap-2 rounded-lg border border-border bg-surface-elevated px-3 text-sm font-bold text-muted-foreground hover:border-primary/35 hover:text-foreground data-[state=on]:border-primary/45 data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
+              >
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{option.label}</span>
+              </ToggleGroupItem>
+            )
+          })}
+        </ToggleGroup>
+
+        <Separator />
 
         {error && (
           <Alert variant="destructive">
@@ -359,190 +429,221 @@ export function AddPreparationDialog({
 
         {(kind === "STUDY" || kind === "PRACTICE" || kind === "MISTAKES") && (
           <form onSubmit={saveConfiguration} className="flex flex-col gap-4">
-            {kind === "MISTAKES" ? (
-              <>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="preparation-mistake-subject" className="font-bold">
-                    বিষয় (ঐচ্ছিক)
-                  </Label>
-                  <Select
-                    value={mistakeSubjectId}
-                    onValueChange={setMistakeSubjectId}
-                    disabled={curriculum.isPending || create.isPending}
-                  >
-                    <SelectTrigger
-                      id="preparation-mistake-subject"
-                      className="h-12 w-full rounded-xl text-base font-bold"
+            <FieldGroup className="gap-4">
+              {kind === "MISTAKES" ? (
+                <>
+                  <Field>
+                    <FieldLabel
+                      htmlFor="preparation-mistake-subject"
+                      className="font-bold"
                     >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ALL">সব বিষয়ের ভুল প্রশ্ন</SelectItem>
-                      {(curriculum.data?.subjects ?? []).map((subject) => (
-                        <SelectItem key={subject.id} value={subject.id}>
-                          {subject.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="preparation-count" className="font-bold">
-                    প্রশ্নসংখ্যা
-                  </Label>
-                  <Input
-                    id="preparation-count"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={100}
-                    required
-                    value={questionCount}
-                    onChange={(event) => setQuestionCount(event.target.value)}
-                    disabled={create.isPending}
-                    className="h-12 rounded-xl text-lg font-extrabold"
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="preparation-subject" className="font-bold">
-                    বিষয়
-                  </Label>
-                  <Select
-                    value={subjectId}
-                    onValueChange={(value) => {
-                      setSubjectId(value)
-                      setTopicId("ALL")
-                    }}
-                    disabled={
-                      curriculum.isPending ||
-                      create.isPending ||
-                      curriculum.isError
-                    }
-                  >
-                    <SelectTrigger
-                      id="preparation-subject"
-                      className="h-12 w-full rounded-xl text-base font-bold"
+                      বিষয় (ঐচ্ছিক)
+                    </FieldLabel>
+                    <Select
+                      value={mistakeSubjectId}
+                      onValueChange={setMistakeSubjectId}
+                      disabled={curriculum.isPending || create.isPending}
                     >
-                      <SelectValue
-                        placeholder={
-                          curriculum.isPending ? "লোড হচ্ছে…" : "বিষয় বেছে নিন"
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(curriculum.data?.subjects ?? []).map((subject) => (
-                        <SelectItem key={subject.id} value={subject.id}>
-                          {subject.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {curriculum.isSuccess && !curriculum.data?.subjects.length && (
-                    <p className="text-sm text-muted-foreground">
-                      এখন কোনো বিষয় পাওয়া যাচ্ছে না।
-                    </p>
-                  )}
-                </div>
+                      <SelectTrigger
+                        id="preparation-mistake-subject"
+                        className="h-11 w-full rounded-lg text-sm font-bold"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">
+                            সব বিষয়ের ভুল প্রশ্ন
+                          </SelectItem>
+                          {(curriculum.data?.subjects ?? []).map((subject) => (
+                            <SelectItem key={subject.id} value={subject.id}>
+                              {subject.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field>
+                    <FieldLabel
+                      htmlFor="preparation-count"
+                      className="font-bold"
+                    >
+                      প্রশ্নসংখ্যা
+                    </FieldLabel>
+                    <Input
+                      id="preparation-count"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={100}
+                      required
+                      value={questionCount}
+                      onChange={(event) => setQuestionCount(event.target.value)}
+                      disabled={create.isPending}
+                      className="h-11 rounded-lg text-base font-extrabold tabular-nums"
+                    />
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <Field>
+                    <FieldLabel
+                      htmlFor="preparation-subject"
+                      className="font-bold"
+                    >
+                      বিষয়
+                    </FieldLabel>
+                    <Select
+                      value={subjectId}
+                      onValueChange={(value) => {
+                        setSubjectId(value)
+                        setTopicId("ALL")
+                      }}
+                      disabled={
+                        curriculum.isPending ||
+                        create.isPending ||
+                        curriculum.isError
+                      }
+                    >
+                      <SelectTrigger
+                        id="preparation-subject"
+                        className="h-11 w-full rounded-lg text-sm font-bold"
+                      >
+                        <SelectValue
+                          placeholder={
+                            curriculum.isPending
+                              ? "লোড হচ্ছে…"
+                              : "বিষয় বেছে নিন"
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {(curriculum.data?.subjects ?? []).map((subject) => (
+                            <SelectItem key={subject.id} value={subject.id}>
+                              {subject.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    {curriculum.isSuccess &&
+                      !curriculum.data?.subjects.length && (
+                        <FieldDescription>
+                          এখন কোনো বিষয় পাওয়া যাচ্ছে না।
+                        </FieldDescription>
+                      )}
+                  </Field>
 
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="preparation-topic" className="font-bold">
-                    অধ্যায়
-                  </Label>
-                  <Select
-                    value={topicId}
-                    onValueChange={setTopicId}
-                    disabled={!validSubject || create.isPending}
-                  >
-                    <SelectTrigger
-                      id="preparation-topic"
-                      className="h-12 w-full rounded-xl font-semibold"
+                  <Field>
+                    <FieldLabel
+                      htmlFor="preparation-topic"
+                      className="font-bold"
                     >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ALL">সব অধ্যায়</SelectItem>
-                      {topics.map((topic) => (
-                        <SelectItem key={topic.id} value={topic.id}>
-                          {topic.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                      অধ্যায়
+                    </FieldLabel>
+                    <Select
+                      value={topicId}
+                      onValueChange={setTopicId}
+                      disabled={!validSubject || create.isPending}
+                    >
+                      <SelectTrigger
+                        id="preparation-topic"
+                        className="h-11 w-full rounded-lg text-sm font-semibold"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">সব অধ্যায়</SelectItem>
+                          {topics.map((topic) => (
+                            <SelectItem key={topic.id} value={topic.id}>
+                              {topic.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
 
-                {kind === "PRACTICE" && (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-2">
-                      <Label htmlFor="preparation-count" className="font-bold">
-                        প্রশ্নসংখ্যা
-                      </Label>
-                      <Input
-                        id="preparation-count"
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={100}
-                        required
-                        value={questionCount}
-                        onChange={(event) =>
-                          setQuestionCount(event.target.value)
-                        }
-                        disabled={create.isPending}
-                        aria-describedby="preparation-count-help"
-                        className="h-12 rounded-xl text-lg font-extrabold"
-                      />
-                      <p
-                        id="preparation-count-help"
-                        className="text-xs font-medium text-muted-foreground"
-                      >
-                        প্রতি সেশনে ১–১০০টি প্রশ্ন।
-                      </p>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <Label
-                        htmlFor="preparation-difficulty"
-                        className="font-bold"
-                      >
-                        কঠিনতা
-                      </Label>
-                      <Select
-                        value={difficulty}
-                        onValueChange={setDifficulty}
-                        disabled={create.isPending}
-                      >
-                        <SelectTrigger
-                          id="preparation-difficulty"
-                          className="h-12 w-full rounded-xl font-semibold"
+                  {kind === "PRACTICE" && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <Field>
+                        <FieldLabel
+                          htmlFor="preparation-count"
+                          className="font-bold"
                         >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="ALL">মিশ্র</SelectItem>
-                          <SelectItem value="1">সহজ</SelectItem>
-                          <SelectItem value="3">মাঝারি</SelectItem>
-                          <SelectItem value="5">কঠিন</SelectItem>
-                        </SelectContent>
-                      </Select>
+                          প্রশ্নসংখ্যা
+                        </FieldLabel>
+                        <Input
+                          id="preparation-count"
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={100}
+                          required
+                          value={questionCount}
+                          onChange={(event) =>
+                            setQuestionCount(event.target.value)
+                          }
+                          disabled={create.isPending}
+                          aria-describedby="preparation-count-help"
+                          className="h-11 rounded-lg text-base font-extrabold tabular-nums"
+                        />
+                        <FieldDescription
+                          id="preparation-count-help"
+                          className="text-xs"
+                        >
+                          প্রতি সেশনে ১–১০০টি প্রশ্ন।
+                        </FieldDescription>
+                      </Field>
+                      <Field>
+                        <FieldLabel
+                          htmlFor="preparation-difficulty"
+                          className="font-bold"
+                        >
+                          কঠিনতা
+                        </FieldLabel>
+                        <Select
+                          value={difficulty}
+                          onValueChange={setDifficulty}
+                          disabled={create.isPending}
+                        >
+                          <SelectTrigger
+                            id="preparation-difficulty"
+                            className="h-11 w-full rounded-lg text-sm font-semibold"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="ALL">মিশ্র</SelectItem>
+                              <SelectItem value="1">সহজ</SelectItem>
+                              <SelectItem value="3">মাঝারি</SelectItem>
+                              <SelectItem value="5">কঠিন</SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </Field>
                     </div>
-                  </div>
-                )}
-              </>
-            )}
+                  )}
+                </>
+              )}
+            </FieldGroup>
 
             {renderPlannerOptions()}
 
             <Button
               type="submit"
+              size="lg"
               disabled={
                 create.isPending ||
                 (kind === "MISTAKES"
                   ? !validCount
                   : !validSubject || (kind === "PRACTICE" && !validCount))
               }
-              className="mt-1 min-h-12 rounded-xl text-base font-bold"
+              className="w-full font-extrabold"
             >
               {create.isPending ? (
                 <Spinner data-icon="inline-start" />
@@ -562,41 +663,45 @@ export function AddPreparationDialog({
               onChange={setSearch}
               placeholder="পরীক্ষার নাম খুঁজুন"
               ariaLabel="প্রস্তুতিতে পরীক্ষার নাম খুঁজুন"
+              className="h-11 rounded-lg"
             />
             {exams.isPending ? (
               <div
                 role="status"
                 aria-label="পরীক্ষা লোড হচ্ছে"
-                className="flex flex-col gap-2.5 py-2"
+                className="flex flex-col gap-2 py-2"
               >
                 {[1, 2, 3].map((idx) => (
                   <Skeleton key={idx} className="h-16 rounded-xl" />
                 ))}
               </div>
             ) : exams.isSuccess && !exams.data.exams.length ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
+              <p className="py-6 text-center text-sm font-semibold text-muted-foreground">
                 কোনো পরীক্ষা পাওয়া যায়নি।
               </p>
             ) : (
-              <ul className="divide-y divide-border/60">
+              <ul className="flex flex-col gap-2">
                 {(exams.data?.exams ?? []).map((exam) => {
                   const alreadySaved = Boolean(
                     savedCtx?.isActiveSaved({ kind: "EXAM", examId: exam.id })
                   )
                   return (
-                    <li key={exam.id} className="flex items-center gap-3 py-3">
+                    <li
+                      key={exam.id}
+                      className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/30"
+                    >
                       <div className="min-w-0 flex-1">
-                        <p className="text-base leading-relaxed font-bold text-pretty">
+                        <p className="text-sm leading-snug font-bold text-pretty text-foreground sm:text-base">
                           {exam.title}
                         </p>
-                        <p className="mt-1 text-xs font-semibold text-muted-foreground tabular-nums">
+                        <p className="mt-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
                           {exam.questionCount ?? exam.questionIds.length} প্রশ্ন
                           · {exam.durationMin} মিনিট
                         </p>
                       </div>
                       <Button
                         type="button"
-                        variant="outline"
+                        variant={alreadySaved ? "outline" : "outline-primary"}
                         size="icon"
                         disabled={create.isPending || alreadySaved}
                         onClick={() =>
@@ -612,7 +717,7 @@ export function AddPreparationDialog({
                             : `যোগ করুন: ${exam.title}`
                         }
                         className={cn(
-                          "size-11 shrink-0 rounded-xl",
+                          "size-10 shrink-0 rounded-lg",
                           alreadySaved &&
                             "border-success/40 bg-success-subtle text-success disabled:opacity-100"
                         )}
@@ -644,41 +749,45 @@ export function AddPreparationDialog({
               onChange={setSearch}
               placeholder="বিগত সালের প্রশ্নপত্র খুঁজুন"
               ariaLabel="প্রশ্নব্যাংকের প্রশ্নপত্র খুঁজুন"
+              className="h-11 rounded-lg"
             />
             {papers.isPending ? (
               <div
                 role="status"
                 aria-label="প্রশ্নপত্র লোড হচ্ছে"
-                className="flex flex-col gap-2.5 py-2"
+                className="flex flex-col gap-2 py-2"
               >
                 {[1, 2, 3].map((idx) => (
                   <Skeleton key={idx} className="h-16 rounded-xl" />
                 ))}
               </div>
             ) : papers.isSuccess && !papers.data.papers.length ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
+              <p className="py-6 text-center text-sm font-semibold text-muted-foreground">
                 কোনো প্রশ্নপত্র পাওয়া যায়নি।
               </p>
             ) : (
-              <ul className="divide-y divide-border/60">
+              <ul className="flex flex-col gap-2">
                 {(papers.data?.papers ?? []).map((paper) => {
                   const alreadySaved = Boolean(
                     savedCtx?.isActiveSaved({ kind: "PAPER", paperId: paper.id })
                   )
                   return (
-                    <li key={paper.id} className="flex items-center gap-3 py-3">
+                    <li
+                      key={paper.id}
+                      className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/30"
+                    >
                       <div className="min-w-0 flex-1">
-                        <p className="text-base leading-relaxed font-bold text-pretty">
+                        <p className="text-sm leading-snug font-bold text-pretty text-foreground sm:text-base">
                           {paper.title}
                         </p>
-                        <p className="mt-1 text-xs font-semibold text-muted-foreground tabular-nums">
+                        <p className="mt-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
                           {paper.folderName} · {paper.questionCount} প্রশ্ন ·{" "}
                           {paper.year}
                         </p>
                       </div>
                       <Button
                         type="button"
-                        variant="outline"
+                        variant={alreadySaved ? "outline" : "outline-primary"}
                         size="icon"
                         disabled={create.isPending || alreadySaved}
                         onClick={() =>
@@ -694,7 +803,7 @@ export function AddPreparationDialog({
                             : `যোগ করুন: ${paper.title}`
                         }
                         className={cn(
-                          "size-11 shrink-0 rounded-xl",
+                          "size-10 shrink-0 rounded-lg",
                           alreadySaved &&
                             "border-success/40 bg-success-subtle text-success disabled:opacity-100"
                         )}
@@ -725,35 +834,38 @@ export function AddPreparationDialog({
               <div
                 role="status"
                 aria-label="প্রশ্নের সেট লোড হচ্ছে"
-                className="flex flex-col gap-2.5 py-2"
+                className="flex flex-col gap-2 py-2"
               >
                 {[1, 2, 3].map((idx) => (
                   <Skeleton key={idx} className="h-14 rounded-xl" />
                 ))}
               </div>
             ) : decks.isSuccess && !decks.data.decks.length ? (
-              <p className="py-4 text-sm text-muted-foreground">
+              <p className="py-4 text-center text-sm font-semibold text-muted-foreground">
                 পছন্দের প্রশ্ন দিয়ে আগে একটি সেট তৈরি করুন।
               </p>
             ) : (
-              <ul className="max-h-80 divide-y divide-border/60 overflow-y-auto">
+              <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
                 {(decks.data?.decks ?? []).map((deck) => {
                   const alreadySaved = Boolean(
                     savedCtx?.isActiveSaved({ kind: "REVIEW", deckId: deck.id })
                   )
                   return (
-                    <li key={deck.id} className="flex items-center gap-3 py-3">
+                    <li
+                      key={deck.id}
+                      className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/30"
+                    >
                       <div className="min-w-0 flex-1">
-                        <p className="text-base font-bold wrap-anywhere">
+                        <p className="text-sm font-bold wrap-anywhere text-foreground sm:text-base">
                           {deck.name}
                         </p>
-                        <p className="mt-1 text-xs font-semibold text-muted-foreground tabular-nums">
+                        <p className="mt-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
                           {deck.totalCards}টি কার্ড
                         </p>
                       </div>
                       <Button
                         type="button"
-                        variant="outline"
+                        variant={alreadySaved ? "outline" : "outline-primary"}
                         size="icon"
                         disabled={create.isPending || alreadySaved}
                         onClick={() =>
@@ -769,7 +881,7 @@ export function AddPreparationDialog({
                             : `যোগ করুন: ${deck.name}`
                         }
                         className={cn(
-                          "size-11 shrink-0 rounded-xl",
+                          "size-10 shrink-0 rounded-lg",
                           alreadySaved &&
                             "border-success/40 bg-success-subtle text-success disabled:opacity-100"
                         )}
@@ -785,11 +897,7 @@ export function AddPreparationDialog({
                 })}
               </ul>
             )}
-            <Button
-              asChild
-              variant="outline"
-              className="min-h-11 rounded-xl font-bold"
-            >
+            <Button asChild variant="outline" className="w-full font-bold">
               <Link href="/practice">
                 প্রশ্নের সেট তৈরি বা সাজান
                 <ArrowUpRight data-icon="inline-end" aria-hidden="true" />

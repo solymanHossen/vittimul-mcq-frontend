@@ -35,12 +35,14 @@ export function FilterToolbar({
   children,
   chips,
   onResetAll,
+  resetLabel = "Reset all",
   className,
   "aria-label": ariaLabel = "Filter controls",
 }: {
   children: React.ReactNode
   chips?: ActiveFilterChip[]
   onResetAll?: () => void
+  resetLabel?: string
   className?: string
   "aria-label"?: string
 }) {
@@ -54,7 +56,11 @@ export function FilterToolbar({
         {children}
       </div>
       {chips && chips.length > 0 && (
-        <FilterChipsRow chips={chips} onResetAll={onResetAll} />
+        <FilterChipsRow
+          chips={chips}
+          onResetAll={onResetAll}
+          resetLabel={resetLabel}
+        />
       )}
     </section>
   )
@@ -159,6 +165,7 @@ export function FilterPopover({
   activeCount = 0,
   title = "Filters",
   buttonLabel = "Filters",
+  clearLabel = "Clear all",
   onClear,
   children,
   className,
@@ -168,6 +175,7 @@ export function FilterPopover({
   activeCount?: number
   title?: string
   buttonLabel?: string
+  clearLabel?: string
   onClear?: () => void
   children: React.ReactNode
   className?: string
@@ -209,7 +217,7 @@ export function FilterPopover({
               className="h-7 rounded-md px-2 text-xs font-extrabold text-accent-text"
               onClick={onClear}
             >
-              Clear all
+              {clearLabel}
             </Button>
           )}
         </div>
@@ -241,10 +249,12 @@ export function FilterField({
 export function FilterChipsRow({
   chips,
   onResetAll,
+  resetLabel = "Reset all",
   className,
 }: {
   chips: ActiveFilterChip[]
   onResetAll?: () => void
+  resetLabel?: string
   className?: string
 }) {
   if (chips.length === 0) return null
@@ -276,7 +286,7 @@ export function FilterChipsRow({
           onClick={onResetAll}
         >
           <FilterX data-icon="inline-start" aria-hidden="true" />
-          Reset all
+          {resetLabel}
         </Button>
       )}
     </div>

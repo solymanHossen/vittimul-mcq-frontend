@@ -218,4 +218,98 @@ describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButto
       ).toBe(true)
     })
   })
+
+  it("filters via clean Filter Popover and exposes contextual empty-state add CTA", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes("/curriculum")) {
+        return jsonResponse({ subjects: [], topics: [] })
+      }
+      if (url.includes("kind=STUDY")) {
+        return jsonResponse({
+          items: [],
+          counts: {
+            all: 2,
+            study: 0,
+            exam: 2,
+            practice: 0,
+            review: 0,
+            paper: 0,
+            mistakes: 0,
+            completed: 1,
+            pinned: 0,
+          },
+          pagination: {
+            page: 1,
+            pageSize: 12,
+            total: 0,
+            totalPages: 1,
+            hasPrev: false,
+            hasNext: false,
+          },
+        })
+      }
+      return jsonResponse({
+        items: [
+          {
+            id: "exam-1",
+            kind: "EXAM",
+            title: "BCS Preliminary Mock",
+            subtitle: "40 min",
+            href: "/exams/exam-1",
+            completed: false,
+            pinned: false,
+            targetDateIso: null,
+            note: null,
+            available: true,
+            createdAtMs: Date.now(),
+            updatedAtMs: Date.now(),
+            examId: "exam-1",
+          },
+        ],
+        counts: {
+          all: 2,
+          study: 0,
+          exam: 2,
+          practice: 0,
+          review: 0,
+          paper: 0,
+          mistakes: 0,
+          completed: 1,
+          pinned: 0,
+        },
+        pagination: {
+          page: 1,
+          pageSize: 12,
+          total: 1,
+          totalPages: 1,
+          hasPrev: false,
+          hasNext: false,
+        },
+      })
+    })
+
+    render(
+      <QueryClientProvider client={createClient()}>
+        <PreparationClient />
+      </QueryClientProvider>
+    )
+
+    expect(await screen.findByText("BCS Preliminary Mock")).toBeInTheDocument()
+
+    // Open clean Filter Popover and select পড়ব (STUDY)
+    await user.click(screen.getByRole("button", { name: /ফিল্টার/i }))
+    await user.click(screen.getByRole("radio", { name: /পড়ব/i }))
+
+    expect(
+      await screen.findByText("“পড়ব” তালিকায় কোনো কাজ নেই")
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /পড়ব যোগ করুন/i })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /সব মুছুন/i })
+    ).toBeInTheDocument()
+  })
 })
