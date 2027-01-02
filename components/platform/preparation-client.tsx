@@ -15,6 +15,8 @@ import {
   BookOpen,
   Calendar,
   Check,
+  CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
   Database,
   FilterX,
@@ -23,10 +25,12 @@ import {
   Pencil,
   Pin,
   PinOff,
+  PlayCircle,
   Plus,
   RotateCcw,
   Search,
   SlidersHorizontal,
+  StickyNote,
   Target,
   Trash2,
   X,
@@ -54,7 +58,14 @@ import {
 } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -88,15 +99,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/ui/item"
+import { ItemMedia } from "@/components/ui/item"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import {
   Popover,
@@ -209,12 +212,35 @@ function getTargetDateLabel(
   return { text: iso, variant: "outline" }
 }
 
-function getLiveSummary(item: PreparationItem, nowMs: number): string | null {
+function formatCleanSubtitle(item: PreparationItem): string | null {
+  const raw = item.subtitle?.trim()
+  if (!raw) return null
+  if (item.kind === "MISTAKES") {
+    const cleaned = raw
+      .split("·")
+      .map((part) => part.trim())
+      .filter((part) => part && part.toLowerCase() !== "mistakes drill")
+      .join(" · ")
+    return cleaned || null
+  }
+  return raw
+}
+
+type LiveBadgeInfo = {
+  text: string
+  variant: "secondary" | "accent" | "success" | "warning" | "destructive"
+  icon?: typeof ClipboardCheck
+}
+
+function getLiveBadges(item: PreparationItem, nowMs: number): LiveBadgeInfo[] {
   const live = item.live
-  if (!live) return null
+  if (!live) return []
+  const badges: LiveBadgeInfo[] = []
 
   if (item.kind === "EXAM") {
-    if (live.inProgressAttemptId) return "চলমান পরীক্ষা"
+    if (live.inProgressAttemptId) {
+      badges.push({ text: "চলমান পরীক্ষা", variant: "accent" })
+    }
     if ((live.attemptCount ?? 0) > 0) {
       const scorePart =
         live.bestScoreCenti !== null && live.bestScoreCenti !== undefined
@@ -222,49 +248,67 @@ function getLiveSummary(item: PreparationItem, nowMs: number): string | null {
           : live.hasSealedResult
             ? " · ফলাফল অপেক্ষমাণ"
             : ""
-      return `Taken ${live.attemptCount}×${scorePart}`
+      badges.push({
+        text: `Taken ${live.attemptCount}×${scorePart}`,
+        variant: "secondary",
+        icon: ClipboardCheck,
+      })
+    } else if (typeof live.startsAtMs === "number" && live.startsAtMs > nowMs) {
+      badges.push({
+        text: `শুরু: ${new Date(live.startsAtMs).toLocaleDateString()}`,
+        variant: "warning",
+        icon: Calendar,
+      })
     }
-    if (typeof live.startsAtMs === "number" && live.startsAtMs > nowMs) {
-      return `শুরু: ${new Date(live.startsAtMs).toLocaleDateString()}`
-    }
-    return null
-  }
-
-  if (item.kind === "STUDY") {
-    const parts: string[] = []
+  } else if (item.kind === "STUDY") {
     if (typeof live.masteryPercent === "number") {
-      parts.push(`${live.masteryPercent}% দক্ষতা`)
+      badges.push({
+        text: `${live.masteryPercent}% দক্ষতা`,
+        variant: live.masteryPercent >= 70 ? "success" : "accent",
+      })
     }
     if (typeof live.videosTotal === "number" && live.videosTotal > 0) {
-      parts.push(`${live.videosWatched ?? 0}/${live.videosTotal} ভিডিও`)
+      badges.push({
+        text: `${live.videosWatched ?? 0}/${live.videosTotal} ভিডিও`,
+        variant:
+          (live.videosWatched ?? 0) >= live.videosTotal
+            ? "success"
+            : "secondary",
+        icon: PlayCircle,
+      })
     }
-    return parts.length ? parts.join(" · ") : null
-  }
-
-  if (item.kind === "PRACTICE") {
-    return typeof live.masteryPercent === "number"
-      ? `${live.masteryPercent}% দক্ষতা`
-      : null
-  }
-
-  if (item.kind === "REVIEW" && typeof live.totalCards === "number") {
+  } else if (item.kind === "PRACTICE") {
+    if (typeof live.masteryPercent === "number") {
+      badges.push({
+        text: `${live.masteryPercent}% দক্ষতা`,
+        variant: live.masteryPercent >= 70 ? "success" : "accent",
+      })
+    }
+  } else if (item.kind === "REVIEW" && typeof live.totalCards === "number") {
     if ((live.dueCards ?? 0) > 0 || (live.newCards ?? 0) > 0) {
-      return `${live.dueCards ?? 0} বাকি · ${live.newCards ?? 0} নতুন`
+      badges.push({
+        text: `${live.dueCards ?? 0} বাকি · ${live.newCards ?? 0} নতুন`,
+        variant: "secondary",
+      })
+    } else {
+      badges.push({
+        text: live.totalCards > 0 ? "সব কার্ড রিভিউ সম্পন্ন" : "কার্ড নেই",
+        variant: live.totalCards > 0 ? "success" : "secondary",
+      })
     }
-    return live.totalCards > 0 ? "সব কার্ড রিভিউ সম্পন্ন" : "কার্ড নেই"
+  } else if (item.kind === "PAPER" && live.isRead) {
+    badges.push({ text: "পড়া হয়েছে", variant: "success", icon: CheckCircle2 })
+  } else if (item.kind === "MISTAKES" && typeof live.mistakeCount === "number") {
+    badges.push({
+      text:
+        live.mistakeCount > 0
+          ? `${live.mistakeCount}টি ভুল প্রশ্ন বাকি`
+          : "কোনো ভুল বাকি নেই",
+      variant: live.mistakeCount > 0 ? "destructive" : "success",
+    })
   }
 
-  if (item.kind === "PAPER" && live.isRead) {
-    return "পড়া হয়েছে"
-  }
-
-  if (item.kind === "MISTAKES" && typeof live.mistakeCount === "number") {
-    return live.mistakeCount > 0
-      ? `${live.mistakeCount}টি ভুল প্রশ্ন বাকি`
-      : "কোনো ভুল বাকি নেই"
-  }
-
-  return null
+  return badges
 }
 
 export function PreparationClient() {
@@ -500,6 +544,10 @@ export function PreparationClient() {
   const counts = list.data?.counts
   const remainingCount = counts ? Math.max(0, counts.all - counts.completed) : 0
   const pinnedCount = counts?.pinned ?? 0
+  const completionPct =
+    counts && counts.all > 0
+      ? Math.round((counts.completed / counts.all) * 100)
+      : 0
 
   const kindOptions: Array<{
     value: "ALL" | PreparationKind
@@ -581,12 +629,13 @@ export function PreparationClient() {
   const todayIso = getLocalDateIso(0)
   const tomorrowIso = getLocalDateIso(1)
 
-  const renderItem = (item: PreparationItem) => {
+  const renderCard = (item: PreparationItem) => {
     const details = PREPARATION_KINDS[item.kind]
     const Icon = details.icon
     const unavailable = item.available === false
     const live = item.live
-    const liveSummary = getLiveSummary(item, nowMs)
+    const subtitle = formatCleanSubtitle(item)
+    const liveBadges = getLiveBadges(item, nowMs)
     const dateMeta = getTargetDateLabel(
       item.targetDateIso ?? null,
       item.completed
@@ -604,86 +653,179 @@ export function PreparationClient() {
           ? `রিভিউ (${live!.dueCards})`
           : details.action
 
-    const metaParts = [details.label, item.subtitle, liveSummary].filter(
-      Boolean
-    )
-
     return (
-      <Item
+      <Card
         key={item.id}
-        variant={
-          unavailable
-            ? "muted"
-            : item.pinned && !item.completed
-              ? "highlight"
-              : "outline"
-        }
-        className="items-start sm:items-center"
+        className={cn(
+          "justify-between rounded-2xl transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-md",
+          item.pinned && !item.completed && "border-primary/40",
+          (item.completed || unavailable) && "bg-surface-elevated/75"
+        )}
       >
-        <ItemMedia>
-          <Checkbox
-            checked={item.completed}
-            disabled={busy || unavailable}
-            onCheckedChange={(checked) =>
-              update.mutate({
-                id: item.id,
-                patch: { completed: checked === true },
-              })
-            }
-            aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
-          />
-        </ItemMedia>
+        <CardHeader className="gap-3 px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <ItemMedia
+              variant="icon"
+              tone={unavailable ? "warning" : details.tone}
+              aria-hidden="true"
+            >
+              <Icon />
+            </ItemMedia>
 
-        <ItemMedia
-          variant="icon"
-          tone={unavailable ? "warning" : details.tone}
-          className="hidden sm:flex"
-          aria-hidden="true"
-        >
-          <Icon />
-        </ItemMedia>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <Badge variant="secondary">{details.label}</Badge>
+              {item.pinned && !item.completed && (
+                <Badge variant="accent">
+                  <Pin aria-hidden="true" />
+                  ফোকাস
+                </Badge>
+              )}
+              {dateMeta && (
+                <Badge variant={dateMeta.variant}>
+                  <Calendar aria-hidden="true" />
+                  {dateMeta.text}
+                </Badge>
+              )}
+              {item.completed && !unavailable && (
+                <Badge variant="success">
+                  <Check aria-hidden="true" />
+                  সম্পন্ন
+                </Badge>
+              )}
+              {unavailable && <Badge variant="warning">উপলব্ধ নয়</Badge>}
+            </div>
+          </div>
 
-        <ItemContent>
-          <ItemTitle
+          <CardAction className="flex items-center gap-1.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex items-center justify-center p-1">
+                  <Checkbox
+                    checked={item.completed}
+                    disabled={busy || unavailable}
+                    onCheckedChange={(checked) =>
+                      update.mutate({
+                        id: item.id,
+                        patch: { completed: checked === true },
+                      })
+                    }
+                    aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
+                  />
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>
+                {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}
+              </TooltipContent>
+            </Tooltip>
+
+            {!unavailable && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={busy}
+                    aria-label={`আরও অপশন: ${item.title}`}
+                  >
+                    <MoreHorizontal aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-52">
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        update.mutate({
+                          id: item.id,
+                          patch: { pinned: !item.pinned },
+                        })
+                      }
+                    >
+                      {item.pinned ? (
+                        <PinOff aria-hidden="true" />
+                      ) : (
+                        <Pin aria-hidden="true" />
+                      )}
+                      {item.pinned
+                        ? "ফোকাস থেকে সরান"
+                        : "আজকের ফোকাসে পিন করুন"}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                      <Pencil aria-hidden="true" />
+                      সম্পাদনা করুন
+                    </DropdownMenuItem>
+                    {item.kind === "PAPER" && live?.paperExamId && (
+                      <DropdownMenuItem asChild>
+                        <Link href={`/exams/${live.paperExamId}`}>
+                          <Target aria-hidden="true" />
+                          প্র্যাকটিস এক্সাম দিন
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        update.mutate({
+                          id: item.id,
+                          patch: { completed: !item.completed },
+                        })
+                      }
+                    >
+                      <RotateCcw aria-hidden="true" />
+                      {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন করুন"}
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      onSelect={() => remove.mutate(item.id)}
+                      variant="destructive"
+                    >
+                      <Trash2 aria-hidden="true" />
+                      তালিকা থেকে সরান
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </CardAction>
+        </CardHeader>
+
+        <CardContent className="flex flex-1 flex-col gap-3 px-5">
+          <CardTitle
             className={cn(
-              "w-full flex-wrap",
-              (item.completed || unavailable) && "text-muted-foreground",
-              item.completed && !unavailable && "line-through"
+              "font-display text-lg leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere sm:text-xl",
+              (item.completed || unavailable) && "text-muted-foreground"
             )}
           >
-            <span className="wrap-anywhere">{item.title}</span>
-            {item.pinned && !item.completed && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Badge variant="accent">
-                    <Pin aria-hidden="true" />
-                    ফোকাস
-                  </Badge>
-                </TooltipTrigger>
-                <TooltipContent>আজকের ফোকাসে পিন করা</TooltipContent>
-              </Tooltip>
-            )}
-            {dateMeta && (
-              <Badge variant={dateMeta.variant}>
-                <Calendar aria-hidden="true" />
-                {dateMeta.text}
-              </Badge>
-            )}
-            {unavailable && <Badge variant="warning">উপলব্ধ নয়</Badge>}
-          </ItemTitle>
+            {item.title}
+          </CardTitle>
 
-          <ItemDescription className="tabular-nums">
-            {metaParts.join(" · ")}
-          </ItemDescription>
+          {(subtitle || liveBadges.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2 tabular-nums">
+              {subtitle && <Badge variant="outline">{subtitle}</Badge>}
+              {liveBadges.map((badge) => {
+                const BadgeIcon = badge.icon
+                return (
+                  <Badge key={badge.text} variant={badge.variant}>
+                    {BadgeIcon && <BadgeIcon aria-hidden="true" />}
+                    {badge.text}
+                  </Badge>
+                )
+              })}
+            </div>
+          )}
 
           {item.note && (
-            <ItemDescription className="text-foreground">
-              {item.note}
-            </ItemDescription>
+            <div className="flex items-start gap-2 rounded-xl bg-muted/50 px-3 py-2 text-sm font-medium text-foreground">
+              <StickyNote
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="wrap-anywhere">{item.note}</span>
+            </div>
           )}
 
           {live?.readyToComplete && !item.completed && !unavailable && (
-            <div className="pt-1">
+            <div className="pt-0.5">
               <Button
                 type="button"
                 variant="outline-primary"
@@ -701,9 +843,37 @@ export function PreparationClient() {
               </Button>
             </div>
           )}
-        </ItemContent>
+        </CardContent>
 
-        <ItemActions className="w-full justify-end sm:w-auto">
+        <CardFooter className="justify-between gap-2 px-5 py-3">
+          {!unavailable && !item.completed ? (
+            <Toggle
+              variant="default"
+              size="sm"
+              pressed={item.pinned}
+              disabled={busy}
+              onPressedChange={(nextPinned) =>
+                update.mutate({
+                  id: item.id,
+                  patch: { pinned: nextPinned },
+                })
+              }
+              aria-label={
+                item.pinned
+                  ? `ফোকাস থেকে সরান: ${item.title}`
+                  : `আজকের ফোকাসে পিন করুন: ${item.title}`
+              }
+              className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-text"
+            >
+              <Pin aria-hidden="true" />
+              {item.pinned ? "ফোকাসে আছে" : "ফোকাস"}
+            </Toggle>
+          ) : (
+            <span className="text-xs font-bold text-muted-foreground">
+              {unavailable ? "আইটেমটি আর পাওয়া যাচ্ছে না" : "সম্পন্ন কাজ"}
+            </span>
+          )}
+
           {unavailable ? (
             <Button
               type="button"
@@ -711,7 +881,6 @@ export function PreparationClient() {
               size="sm"
               disabled={busy}
               onClick={() => remove.mutate(item.id)}
-              className="flex-1 sm:flex-none"
             >
               {remove.isPending && remove.variables === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -724,9 +893,8 @@ export function PreparationClient() {
             <Button
               disabled={launchingId !== null || busy}
               onClick={() => void launchDrill(item)}
-              variant="outline"
+              variant={item.completed ? "outline" : "default"}
               size="sm"
-              className="flex-1 sm:flex-none"
             >
               {launchingId === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -738,9 +906,8 @@ export function PreparationClient() {
           ) : (
             <Button
               asChild
-              variant={hasResume ? "default" : "outline"}
+              variant={hasResume || !item.completed ? "default" : "outline"}
               size="sm"
-              className="flex-1 sm:flex-none"
             >
               <Link href={item.href}>
                 {primaryCtaLabel}
@@ -748,77 +915,8 @@ export function PreparationClient() {
               </Link>
             </Button>
           )}
-
-          {!unavailable && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={busy}
-                  aria-label={`আরও অপশন: ${item.title}`}
-                >
-                  <MoreHorizontal aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      update.mutate({
-                        id: item.id,
-                        patch: { pinned: !item.pinned },
-                      })
-                    }
-                  >
-                    {item.pinned ? (
-                      <PinOff aria-hidden="true" />
-                    ) : (
-                      <Pin aria-hidden="true" />
-                    )}
-                    {item.pinned
-                      ? "ফোকাস থেকে সরান"
-                      : "আজকের ফোকাসে পিন করুন"}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => openEditDialog(item)}>
-                    <Pencil aria-hidden="true" />
-                    সম্পাদনা করুন
-                  </DropdownMenuItem>
-                  {item.kind === "PAPER" && live?.paperExamId && (
-                    <DropdownMenuItem asChild>
-                      <Link href={`/exams/${live.paperExamId}`}>
-                        <Target aria-hidden="true" />
-                        প্র্যাকটিস এক্সাম দিন
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      update.mutate({
-                        id: item.id,
-                        patch: { completed: !item.completed },
-                      })
-                    }
-                  >
-                    <RotateCcw aria-hidden="true" />
-                    {item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন করুন"}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onSelect={() => remove.mutate(item.id)}
-                    variant="destructive"
-                  >
-                    <Trash2 aria-hidden="true" />
-                    তালিকা থেকে সরান
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </ItemActions>
-      </Item>
+        </CardFooter>
+      </Card>
     )
   }
 
@@ -834,9 +932,9 @@ export function PreparationClient() {
             {counts && counts.all > 0 && (
               <Badge
                 variant={remainingCount === 0 ? "success" : "secondary"}
-                className="tabular-nums"
+                className="px-3 py-1 text-xs font-extrabold tabular-nums"
               >
-                {counts.completed}/{counts.all} সম্পন্ন
+                {counts.completed}/{counts.all} সম্পন্ন · {completionPct}%
               </Badge>
             )}
           </div>
@@ -865,7 +963,7 @@ export function PreparationClient() {
           </div>
         </header>
 
-        {/* Single Balanced Control Bar (Zero Dead Space, Zero Double Lines) */}
+        {/* Geometrically Unified Single Control Row (All rounded-xl, h-11) */}
         <section
           aria-label="আমার প্রস্তুতি ফিল্টার"
           className="flex flex-col gap-3"
@@ -875,7 +973,7 @@ export function PreparationClient() {
               <Tabs value={status} onValueChange={setStatus}>
                 <TabsList
                   aria-label="প্রস্তুতির অবস্থা"
-                  className="h-11 rounded-xl p-1"
+                  className="h-11 rounded-xl p-1 sm:rounded-xl"
                 >
                   <TabsTrigger
                     value="active"
@@ -946,7 +1044,7 @@ export function PreparationClient() {
                   <Button
                     type="button"
                     variant={activeFacetCount > 0 ? "outline-primary" : "outline"}
-                    className="h-11 px-4"
+                    className="h-11 rounded-xl px-4"
                   >
                     <SlidersHorizontal
                       data-icon="inline-start"
@@ -1108,27 +1206,35 @@ export function PreparationClient() {
           )}
         </section>
 
-        {/* Main Content */}
+        {/* Main Modern 2-Column Card Grid */}
         {list.isPending && !list.data ? (
-          <ItemGroup role="status" aria-label="প্রস্তুতির তালিকা লোড হচ্ছে">
-            {[1, 2, 3].map((id) => (
-              <Item key={id} variant="outline">
-                <ItemMedia>
-                  <Skeleton className="size-5 rounded-md" />
-                </ItemMedia>
-                <ItemMedia>
-                  <Skeleton className="size-11 rounded-xl" />
-                </ItemMedia>
-                <ItemContent>
-                  <Skeleton className="h-5 w-2/3" />
-                  <Skeleton className="h-4 w-1/3" />
-                </ItemContent>
-                <ItemActions>
-                  <Skeleton className="h-9 w-24" />
-                </ItemActions>
-              </Item>
+          <div
+            role="status"
+            aria-label="প্রস্তুতির তালিকা লোড হচ্ছে"
+            className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+          >
+            {[1, 2, 3, 4].map((id) => (
+              <Card key={id} className="rounded-2xl">
+                <CardHeader className="px-5">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="size-11 rounded-xl" />
+                    <Skeleton className="h-5 w-24 rounded-full" />
+                  </div>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3 px-5">
+                  <Skeleton className="h-6 w-4/5" />
+                  <div className="flex gap-2">
+                    <Skeleton className="h-5 w-20 rounded-full" />
+                    <Skeleton className="h-5 w-28 rounded-full" />
+                  </div>
+                </CardContent>
+                <CardFooter className="justify-between px-5 py-3">
+                  <Skeleton className="h-7 w-16" />
+                  <Skeleton className="h-9 w-28 rounded-xl" />
+                </CardFooter>
+              </Card>
             ))}
-          </ItemGroup>
+          </div>
         ) : list.isError ? (
           <Alert variant="destructive">
             <AlertCircle aria-hidden="true" />
@@ -1145,8 +1251,8 @@ export function PreparationClient() {
             </AlertAction>
           </Alert>
         ) : !items.length ? (
-          <Card>
-            <CardContent className="py-4">
+          <Card className="rounded-2xl">
+            <CardContent className="py-6">
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -1207,7 +1313,7 @@ export function PreparationClient() {
         ) : shouldGroupPinned ? (
           <div
             className={cn(
-              "flex flex-col gap-5 transition-opacity",
+              "flex flex-col gap-6 transition-opacity",
               list.isFetching && "opacity-60"
             )}
           >
@@ -1220,7 +1326,9 @@ export function PreparationClient() {
                   {pinnedItems.length}
                 </Badge>
               </div>
-              <ItemGroup>{pinnedItems.map(renderItem)}</ItemGroup>
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {pinnedItems.map(renderCard)}
+              </div>
             </section>
 
             <section aria-label="বাকি কাজ" className="flex flex-col gap-3">
@@ -1232,15 +1340,20 @@ export function PreparationClient() {
                   {regularItems.length}
                 </Badge>
               </div>
-              <ItemGroup>{regularItems.map(renderItem)}</ItemGroup>
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {regularItems.map(renderCard)}
+              </div>
             </section>
           </div>
         ) : (
           <section
             aria-label="আমার প্রস্তুতির তালিকা"
-            className={cn("transition-opacity", list.isFetching && "opacity-60")}
+            className={cn(
+              "grid grid-cols-1 gap-4 transition-opacity lg:grid-cols-2",
+              list.isFetching && "opacity-60"
+            )}
           >
-            <ItemGroup>{items.map(renderItem)}</ItemGroup>
+            {items.map(renderCard)}
           </section>
         )}
 
