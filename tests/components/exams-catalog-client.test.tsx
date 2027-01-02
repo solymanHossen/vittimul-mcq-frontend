@@ -316,6 +316,19 @@ describe("ExamsCatalogClient attempt record states & status filtering", () => {
       )
 
       expect(await screen.findByText("Unattempted Live Exam")).toBeInTheDocument()
+
+      // Unified single-line mobile bar includes section dropdown switcher
+      await user.click(
+        screen.getByRole("button", { name: /Exam section: Live/i })
+      )
+      expect(
+        await screen.findByRole("menuitem", { name: "Routine" })
+      ).toHaveAttribute("href", "/exams/routine")
+      expect(
+        screen.getByRole("menuitem", { name: "My Results" })
+      ).toHaveAttribute("href", "/exams/results")
+      await user.keyboard("{Escape}")
+
       await user.click(screen.getByRole("button", { name: /Filters/i }))
 
       expect(await screen.findByText("Search & Filters")).toBeInTheDocument()

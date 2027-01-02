@@ -1,5 +1,6 @@
 "use client"
 
+import { ExamSectionSwitcher } from "@/components/platform/exam-section-switcher"
 import { SaveToPreparationButton } from "@/components/platform/save-to-preparation-button"
 
 import { useEffect, useState } from "react"
@@ -238,15 +239,17 @@ export function ExamsCatalogClient({
     activeChips.length > 0 || effectiveAttemptStatus !== "ALL"
 
   const attemptFilterOptions = [
-    { value: "ALL", label: "All", count: attemptTotalCount },
+    { value: "ALL", label: "All", shortLabel: "All", count: attemptTotalCount },
     {
       value: "UNATTEMPTED",
       label: "Not Taken",
+      shortLabel: "New",
       count: counts?.unattempted,
     },
     {
       value: "ATTEMPTED",
       label: "Attempted",
+      shortLabel: "Done",
       count: counts?.attempted,
     },
   ]
@@ -254,13 +257,15 @@ export function ExamsCatalogClient({
   return (
     <TooltipProvider>
     <div className="flex w-full min-w-0 flex-col gap-3 md:gap-5">
-      {/* Unified Responsive Filter Bar: Single Compact 44px Row on Phone, Full Bar on Desktop */}
+      {/* Unified Single-Line Bar on Phone (Section Switcher + Attempt Toggle + Filters), Full Bar on Desktop */}
       {isCatalogTab && (
         <section
           aria-label="Filter live exams"
           className="flex min-w-0 flex-col gap-2 md:gap-3"
         >
-          <div className="flex items-center justify-between gap-2 md:flex-wrap md:gap-3 xl:flex-nowrap">
+          <div className="flex items-center gap-1.5 md:flex-wrap md:justify-between md:gap-3 xl:flex-nowrap">
+            <ExamSectionSwitcher section={tab} className="md:hidden" />
+
             {showAttemptFilter ? (
               <ToggleGroup
                 type="single"
@@ -275,16 +280,22 @@ export function ExamsCatalogClient({
                   }
                 }}
                 aria-label="Filter exams by attempt status"
-                className="flex h-11 min-w-0 flex-1 items-center gap-0.5 rounded-full border border-border/70 bg-muted/70 p-1 md:h-10 md:w-fit md:flex-none md:gap-1"
+                className="flex h-10 min-w-0 flex-1 items-center gap-0.5 rounded-full border border-border/70 bg-muted/70 p-0.5 md:w-fit md:flex-none md:gap-1 md:p-1"
               >
                 {attemptFilterOptions.map((option) => (
                   <ToggleGroupItem
                     key={option.value}
                     value={option.value}
                     size="sm"
-                    className="h-9 min-h-9! flex-1 gap-1 rounded-full border border-transparent bg-transparent px-1.5 py-0 text-xs font-extrabold whitespace-nowrap text-foreground/75 tabular-nums shadow-none transition-all hover:bg-transparent hover:text-foreground data-[state=on]:border-primary/25 data-[state=on]:bg-surface-elevated data-[state=on]:text-accent-text data-[state=on]:shadow-xs md:h-8 md:min-h-8! md:flex-none md:px-3.5 md:text-[13px] md:data-[state=on]:border-transparent md:data-[state=on]:text-foreground"
+                    aria-label={
+                      typeof option.count === "number"
+                        ? `${option.label} (${option.count})`
+                        : option.label
+                    }
+                    className="h-full min-h-0! flex-1 gap-1 rounded-full border border-transparent bg-transparent px-1.5 py-0 text-xs font-extrabold whitespace-nowrap text-foreground/75 tabular-nums shadow-none transition-all hover:bg-transparent hover:text-foreground data-[state=on]:border-primary/25 data-[state=on]:bg-surface-elevated data-[state=on]:text-accent-text data-[state=on]:shadow-xs sm:px-3 md:h-8 md:min-h-8! md:flex-none md:px-3.5 md:text-[13px] md:data-[state=on]:border-transparent md:data-[state=on]:text-foreground"
                   >
-                    <span>{option.label}</span>
+                    <span className="sm:hidden">{option.shortLabel}</span>
+                    <span className="hidden sm:inline">{option.label}</span>
                     {typeof option.count === "number" && (
                       <span className="text-[11px] opacity-80 md:text-xs">
                         {option.count}
@@ -294,7 +305,7 @@ export function ExamsCatalogClient({
                 ))}
               </ToggleGroup>
             ) : (
-              <InputGroup className="h-11 min-w-0 flex-1 rounded-full border-border/80 bg-surface-elevated shadow-2xs md:hidden">
+              <InputGroup className="h-10 min-w-0 flex-1 rounded-full border-border/80 bg-surface-elevated shadow-2xs md:hidden">
                 <InputGroupAddon align="inline-start" className="pl-3">
                   <Search
                     className="text-muted-foreground"
@@ -304,7 +315,7 @@ export function ExamsCatalogClient({
                 <InputGroupInput
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search upcoming exams…"
+                  placeholder="Search upcoming…"
                   aria-label="Search live exams"
                   className="text-base font-medium"
                 />
@@ -342,9 +353,9 @@ export function ExamsCatalogClient({
                       : "outline"
                   }
                   onClick={() => setFiltersOpen(true)}
-                  className="relative size-11 shrink-0 rounded-full border-border/80 bg-surface-elevated p-0 shadow-2xs"
+                  className="relative size-10 shrink-0 rounded-full border-border/80 bg-surface-elevated p-0 shadow-2xs"
                 >
-                  <SlidersHorizontal className="size-4.5" aria-hidden="true" />
+                  <SlidersHorizontal className="size-4" aria-hidden="true" />
                   <span className="sr-only">Filters</span>
                   {mobileSecondaryFilterCount > 0 && (
                     <span
