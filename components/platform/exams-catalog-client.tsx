@@ -14,7 +14,6 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
-import { formatCentiMarks } from "@/lib/engine/scoring"
 import {
   formatResultCountdown,
   isLiveExamResultSealed,
@@ -55,16 +54,12 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
-  Clock,
-  FileText,
   FilterX,
   Lock,
   PlayCircle,
   Radio,
   RotateCcw,
-  Target,
   Timer,
-  Trophy,
 } from "lucide-react"
 
 interface ExamsCatalogClientProps {
@@ -99,6 +94,17 @@ function formatExamSchedule(ms: number): string {
 
 function formatCompactSchedule(ms: number): string {
   return `${EXAM_SHORT_DATE_FORMATTER.format(new Date(ms))} BST`
+}
+
+function formatCompactMarks(centi: number): string {
+  const safe = Math.trunc(centi)
+  const sign = safe < 0 ? "-" : ""
+  const abs = Math.abs(safe)
+  const whole = Math.floor(abs / 100)
+  const rem = abs % 100
+  if (rem === 0) return `${sign}${whole}`
+  if (rem % 10 === 0) return `${sign}${whole}.${rem / 10}`
+  return `${sign}${whole}.${String(rem).padStart(2, "0")}`
 }
 
 export function ExamsCatalogClient({
@@ -403,18 +409,15 @@ export function ExamsCatalogClient({
                     <Skeleton className="h-6 w-24 rounded-md" />
                     <Skeleton className="h-6 w-14 rounded-md" />
                   </div>
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-1.5">
                     <Skeleton className="h-5 w-4/5 rounded-md" />
-                    <Skeleton className="h-4 w-3/5 rounded-md" />
+                    <Skeleton className="h-3.5 w-2/5 rounded-md" />
+                    <Skeleton className="mt-1 h-3.5 w-3/5 rounded-md" />
                   </div>
-                  <div className="mt-auto flex flex-col gap-3 border-t border-border/75 pt-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <Skeleton className="h-4 w-16 rounded-md" />
-                      <Skeleton className="h-4 w-14 rounded-md" />
-                      <Skeleton className="h-4 w-20 rounded-md" />
-                    </div>
+                  <div className="mt-auto flex flex-col gap-2.5 pt-1">
+                    <Skeleton className="h-8 w-full rounded-xl" />
                     <div className="flex gap-2">
-                      <Skeleton className="h-10 w-32 rounded-xl" />
+                      <Skeleton className="h-10 w-28 rounded-xl" />
                       <Skeleton className="h-10 flex-1 rounded-xl" />
                     </div>
                   </div>
@@ -623,72 +626,120 @@ export function ExamsCatalogClient({
                         </div>
                       </div>
 
-                      {/* Title & Schedule Subtitle */}
-                      <div className="flex flex-col gap-1.5">
-                        <h2 className={cn("min-h-[2.9em] font-display text-lg leading-[1.45] font-extrabold text-pretty wrap-anywhere text-foreground")}>
+                      {/* Title, Subject & Calm Inline Specs */}
+                      <div className="flex flex-col gap-1">
+                        <h2 className="line-clamp-2 font-display text-lg leading-[1.42] font-extrabold text-pretty wrap-anywhere text-foreground">
                           {exam.title}
                         </h2>
                         {exam.subjectName && (
-                          <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
-                            <BookOpen
-                              className="size-4 shrink-0 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">{exam.subjectName}</span>
+                          <p className="truncate text-[13px] font-medium text-muted-foreground">
+                            {exam.subjectName}
                           </p>
                         )}
-                        {isUpcoming && exam.startsAtMs && (
-                          <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-warning tabular-nums">
-                            <Calendar
-                              className="size-4 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>{formatExamSchedule(exam.startsAtMs)}</span>
-                          </p>
-                        )}
-                        {isLive &&
-                          isResultSealed &&
-                          !isSealedSubmitted &&
-                          exam.endsAtMs && (
-                            <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground tabular-nums">
-                              <Lock
-                                className="size-4 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                              />
-                              <span>
-                                Result &amp; answers publish{" "}
-                                {formatExamSchedule(exam.endsAtMs)}
-                              </span>
-                            </p>
-                          )}
+                        <dl
+                          aria-label="Exam details"
+                          className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-medium text-muted-foreground tabular-nums"
+                        >
+                          <div className="inline-flex items-center">
+                            <dt className="sr-only">Questions</dt>
+                            <dd className="whitespace-nowrap">
+                              <span className="font-semibold text-foreground/85">
+                                {questionTotal}
+                              </span>{" "}
+                              MCQs
+                            </dd>
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className="text-muted-foreground/45"
+                          >
+                            ·
+                          </span>
+                          <div className="inline-flex items-center">
+                            <dt className="sr-only">Duration</dt>
+                            <dd className="whitespace-nowrap">
+                              <span className="font-semibold text-foreground/85">
+                                {exam.durationMin}
+                              </span>{" "}
+                              min
+                            </dd>
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className="text-muted-foreground/45"
+                          >
+                            ·
+                          </span>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <div className="inline-flex cursor-default items-center">
+                                <dt className="sr-only">Marking scheme</dt>
+                                <dd className="whitespace-nowrap">
+                                  {exam.marksPerCorrectCenti === 100 ? (
+                                    exam.negativeMarkCenti > 0 ? (
+                                      <>
+                                        <span className="font-semibold text-foreground/85">
+                                          −
+                                          {formatCompactMarks(
+                                            exam.negativeMarkCenti
+                                          )}
+                                        </span>{" "}
+                                        neg
+                                      </>
+                                    ) : (
+                                      <span>No neg</span>
+                                    )
+                                  ) : (
+                                    <span className="font-semibold text-foreground/85">
+                                      +
+                                      {formatCompactMarks(
+                                        exam.marksPerCorrectCenti
+                                      )}
+                                      {exam.negativeMarkCenti > 0
+                                        ? ` / −${formatCompactMarks(exam.negativeMarkCenti)}`
+                                        : ""}
+                                    </span>
+                                  )}
+                                </dd>
+                              </div>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              +{formatCompactMarks(exam.marksPerCorrectCenti)}{" "}
+                              per correct
+                              {exam.negativeMarkCenti > 0
+                                ? ` · −${formatCompactMarks(exam.negativeMarkCenti)} per wrong`
+                                : " · No negative marking"}
+                            </TooltipContent>
+                          </Tooltip>
+                        </dl>
                       </div>
                     </div>
 
-                    {/* Minimal, Eye-Comfort Attempt Strip (Single Calm Line) */}
-                    {hasInProgress ? (
-                      <div className="flex items-center justify-between gap-2 rounded-lg bg-accent/55 px-2.5 py-1.5 text-xs font-bold text-accent-text tabular-nums">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Timer
-                            className="size-3.5 shrink-0 text-primary"
-                            aria-hidden="true"
-                          />
-                          In progress
-                        </span>
-                        {ua?.inProgressExpiresAtMs &&
-                          ua.inProgressExpiresAtMs > nowMs && (
-                            <span className="text-foreground/85">
-                              {formatResultCountdown(
-                                ua.inProgressExpiresAtMs - nowMs
-                              )}{" "}
-                              left
-                            </span>
-                          )}
-                      </div>
-                    ) : isSealedSubmitted ? (
-                      <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/45 px-2.5 py-1.5 text-xs font-semibold text-muted-foreground tabular-nums">
-                        <span className="inline-flex min-w-0 items-center gap-1.5">
+                    {/* Calm Status Strip + Primary CTA */}
+                    <div className="mt-auto flex flex-col gap-2.5 pt-1">
+                      {hasInProgress ? (
+                        <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/20 bg-accent/55 px-3 py-2 text-xs font-bold text-accent-text tabular-nums">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Timer
+                              className="size-3.5 shrink-0 text-primary"
+                              aria-hidden="true"
+                            />
+                            In progress
+                          </span>
+                          {ua?.inProgressExpiresAtMs &&
+                            ua.inProgressExpiresAtMs > nowMs && (
+                              <span className="font-semibold text-foreground/85">
+                                {formatResultCountdown(
+                                  ua.inProgressExpiresAtMs - nowMs
+                                )}{" "}
+                                left
+                              </span>
+                            )}
+                        </div>
+                      ) : isSealedSubmitted ? (
+                        <div className="flex items-center gap-1.5 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground tabular-nums">
                           <Lock
-                            className="size-3.5 shrink-0 text-muted-foreground"
+                            className="size-3.5 shrink-0 text-muted-foreground/80"
                             aria-hidden="true"
                           />
                           <span className="truncate">
@@ -696,126 +747,109 @@ export function ExamsCatalogClient({
                               ? `Result · ${formatCompactSchedule(exam.endsAtMs)}`
                               : "Result pending"}
                           </span>
-                        </span>
-                      </div>
-                    ) : isScoredSubmitted ? (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/45 px-2.5 py-1.5 text-xs tabular-nums">
-                            <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-foreground">
-                              <Trophy
-                                className={cn(
-                                  "size-3.5 shrink-0",
-                                  ua!.passedCutoff === true
-                                    ? "text-success"
-                                    : "text-primary"
+                        </div>
+                      ) : isScoredSubmitted ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div
+                              className={cn(
+                                "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs tabular-nums",
+                                ua!.passedCutoff === true
+                                  ? "border-success/20 bg-success-subtle/35"
+                                  : ua!.passedCutoff === false
+                                    ? "border-warning/20 bg-warning-subtle/35"
+                                    : "border-border/60 bg-muted/40"
+                              )}
+                            >
+                              <div className="flex min-w-0 items-baseline gap-1.5">
+                                <span className="inline-flex items-baseline">
+                                  <span className="text-[13px] font-extrabold text-foreground">
+                                    {formatCompactMarks(ua!.bestScoreCenti!)}
+                                  </span>
+                                  {maxMarksCenti > 0 && (
+                                    <span className="text-[11px] font-medium text-muted-foreground">
+                                      /{formatCompactMarks(maxMarksCenti)}
+                                    </span>
+                                  )}
+                                </span>
+                                {typeof ua!.bestAccuracyPct === "number" && (
+                                  <>
+                                    <span
+                                      aria-hidden="true"
+                                      className="text-muted-foreground/45"
+                                    >
+                                      ·
+                                    </span>
+                                    <span className="font-semibold text-muted-foreground">
+                                      {ua!.bestAccuracyPct}%
+                                    </span>
+                                  </>
                                 )}
+                              </div>
+
+                              {ua!.passedCutoff !== null ? (
+                                <span
+                                  className={cn(
+                                    "inline-flex shrink-0 items-center gap-1.5 text-[11px] font-bold",
+                                    ua!.passedCutoff
+                                      ? "text-success"
+                                      : "text-warning"
+                                  )}
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className={cn(
+                                      "size-1.5 rounded-full",
+                                      ua!.passedCutoff
+                                        ? "bg-success"
+                                        : "bg-warning"
+                                    )}
+                                  />
+                                  {ua!.passedCutoff ? "Passed" : "Below cutoff"}
+                                </span>
+                              ) : (
+                                <span className="shrink-0 text-[11px] font-semibold text-muted-foreground">
+                                  {ua!.totalCorrect ?? 0}✓ ·{" "}
+                                  {ua!.totalWrong ?? 0}✗
+                                </span>
+                              )}
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {ua!.totalCorrect ?? 0} correct ·{" "}
+                            {ua!.totalWrong ?? 0} wrong ·{" "}
+                            {ua!.totalSkipped ?? 0} skipped
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : isUpcoming && exam.startsAtMs ? (
+                        <div className="flex items-center gap-1.5 rounded-xl border border-warning/20 bg-warning-subtle/35 px-3 py-2 text-xs font-semibold text-warning tabular-nums">
+                          <Calendar
+                            className="size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            Starts · {formatCompactSchedule(exam.startsAtMs)}
+                          </span>
+                        </div>
+                      ) : isLive && isResultSealed && exam.endsAtMs ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div className="flex items-center gap-1.5 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground tabular-nums">
+                              <Lock
+                                className="size-3.5 shrink-0 text-muted-foreground/80"
                                 aria-hidden="true"
                               />
                               <span className="truncate">
-                                {formatCentiMarks(ua!.bestScoreCenti!)}
-                                {maxMarksCenti > 0 && (
-                                  <span className="font-semibold text-muted-foreground">
-                                    /{formatCentiMarks(maxMarksCenti)}
-                                  </span>
-                                )}
+                                Result · {formatCompactSchedule(exam.endsAtMs)}
                               </span>
-                              {typeof ua!.bestAccuracyPct === "number" && (
-                                <>
-                                  <span
-                                    aria-hidden="true"
-                                    className="text-muted-foreground/50"
-                                  >
-                                    ·
-                                  </span>
-                                  <span className="font-bold text-muted-foreground">
-                                    {ua!.bestAccuracyPct}%
-                                  </span>
-                                </>
-                              )}
-                            </span>
-
-                            {ua!.passedCutoff !== null ? (
-                              <span
-                                className={cn(
-                                  "shrink-0 text-[11px] font-bold",
-                                  ua!.passedCutoff
-                                    ? "text-success"
-                                    : "text-warning"
-                                )}
-                              >
-                                {ua!.passedCutoff ? "Passed" : "Below cutoff"}
-                              </span>
-                            ) : (
-                              <span className="shrink-0 text-[11px] font-semibold text-muted-foreground">
-                                {ua!.totalCorrect ?? 0}✓ · {ua!.totalWrong ?? 0}✗
-                              </span>
-                            )}
-                          </div>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {ua!.totalCorrect ?? 0} correct ·{" "}
-                          {ua!.totalWrong ?? 0} wrong ·{" "}
-                          {ua!.totalSkipped ?? 0} skipped
-                        </TooltipContent>
-                      </Tooltip>
-                    ) : null}
-
-                    {/* Clean Borderless Metadata Row + Primary CTA */}
-                    <div className="mt-auto flex flex-col gap-3">
-                      <dl
-                        aria-label="Exam details"
-                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/75 pt-3 text-[13px] text-muted-foreground tabular-nums"
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <dt>
-                            <FileText
-                              className="size-4 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span className="sr-only">Questions</span>
-                          </dt>
-                          <dd className="whitespace-nowrap">
-                            <span className="font-semibold text-foreground">
-                              {questionTotal}
-                            </span>{" "}
-                            MCQs
-                          </dd>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <dt>
-                            <Clock
-                              className="size-4 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span className="sr-only">Duration</span>
-                          </dt>
-                          <dd className="whitespace-nowrap">
-                            <span className="font-semibold text-foreground">
-                              {exam.durationMin}
-                            </span>{" "}
-                            min
-                          </dd>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <dt>
-                            <Target
-                              className="size-4 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span className="sr-only">
-                              Marking: correct answer / incorrect answer
-                            </span>
-                          </dt>
-                          <dd className="font-semibold whitespace-nowrap text-foreground">
-                            +{formatCentiMarks(exam.marksPerCorrectCenti)}{" "}
-                            <span className="font-normal text-muted-foreground">
-                              /
-                            </span>{" "}
-                            −{formatCentiMarks(exam.negativeMarkCenti)}
-                          </dd>
-                        </div>
-                      </dl>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            Result &amp; answers publish{" "}
+                            {formatExamSchedule(exam.endsAtMs)}
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : null}
 
                       <div className="flex items-center gap-2">
                         {hasStudyMaterial &&
