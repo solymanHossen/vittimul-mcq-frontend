@@ -319,9 +319,62 @@ export async function bumpDailyActivityPrisma(
 
 async function ensureStarterNotificationsPrisma(
   userId: string
-): Promise<WorkspaceNotification[]> {
+): Promise<{ notifications: WorkspaceNotification[]; unreadCount: number }> {
   const result = await listNotifications(userId, { limit: 25 })
-  return result.notifications
+  return {
+    notifications: result.notifications,
+    unreadCount: result.unreadCount,
+  }
+}
+
+const ACTIVE_CATALOG_EXAM_STATUSES: Array<"PUBLISHED" | "LIVE" | "SCHEDULED"> =
+  ["PUBLISHED", "LIVE", "SCHEDULED"]
+
+function isLiveExamActiveInMemory(
+  exam: Exam,
+  userId: string | null,
+  nowMs: number
+): boolean {
+  if (exam.type !== "LIVE_MODEL_TEST") return false
+  if (
+    exam.status !== "PUBLISHED" &&
+    exam.status !== "LIVE" &&
+    exam.status !== "SCHEDULED"
+  ) {
+    return false
+  }
+  if (exam.visibility !== "PUBLIC" && (!userId || exam.ownerId !== userId)) {
+    return false
+  }
+  if (typeof exam.startsAtMs === "number" && exam.startsAtMs > nowMs) {
+    return false
+  }
+  if (typeof exam.endsAtMs === "number" && exam.endsAtMs <= nowMs) {
+    return false
+  }
+  return true
+}
+
+function buildActiveLiveExamsWhere(
+  userId: string | null,
+  now: Date
+): Prisma.ExamWhereInput {
+  return {
+    deletedAt: null,
+    status: { in: ACTIVE_CATALOG_EXAM_STATUSES },
+    questionBankPapers: { none: {} },
+    type: "LIVE_MODEL_TEST",
+    AND: [
+      {
+        OR: [
+          { visibility: "PUBLIC" },
+          ...(userId ? [{ createdById: userId }] : []),
+        ],
+      },
+      { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+      { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+    ],
+  }
 }
 
 async function loadPrismaQuestionsWithOptions(filter?: {
@@ -1892,10 +1945,8 @@ export const hubDb = {
         const upcoming = all.filter(
           (e) => typeof e.startsAtMs === "number" && e.startsAtMs > nowMs
         )
-        const live = all.filter(
-          (e) =>
-            e.type === "LIVE_MODEL_TEST" &&
-            !(typeof e.startsAtMs === "number" && e.startsAtMs > nowMs)
+        const live = all.filter((e) =>
+          isLiveExamActiveInMemory(e, userId, nowMs)
         )
         const tabScoped =
           normalizedTab === "LIVE"
@@ -1983,13 +2034,8 @@ export const hubDb = {
         })
       }
 
-      const activeStatuses: Array<"PUBLISHED" | "LIVE" | "SCHEDULED"> = [
-        "PUBLISHED",
-        "LIVE",
-        "SCHEDULED",
-      ]
       const baseWhere = {
-        status: { in: activeStatuses },
+        status: { in: ACTIVE_CATALOG_EXAM_STATUSES },
         deletedAt: null,
         questionBankPapers: { none: {} },
         AND: baseAnd,
@@ -6508,10 +6554,9 @@ export const hubDb = {
         const lb = buildLeaderboard(currentUser)
         const platform = getPlatformState()
         const notifications = getUserNotifications(currentUser.id)
-        const liveExams = platform.exams.filter(
-          (e) =>
-            e.type === "LIVE_MODEL_TEST" &&
-            (e.status === "PUBLISHED" || e.status === "LIVE")
+        const nowMs = Date.now()
+        const liveExams = platform.exams.filter((e) =>
+          isLiveExamActiveInMemory(e, currentUser.id, nowMs)
         )
         const activeLiveCategoryCodes = Array.from(
           new Set(
@@ -6520,10 +6565,22 @@ export const hubDb = {
             )
           )
         )
-        const nowMs = Date.now()
+        const publishedQuestionIds = new Set(
+          platform.questions
+            .filter((q) => q.status === "PUBLISHED")
+            .map((q) => q.id)
+        )
         const dueReviewCount = Object.values(
           getUserProgressMap(currentUser.id)
-        ).filter((p) => p.nextReviewAtMs <= nowMs).length
+        ).filter(
+          (p) =>
+            p.nextReviewAtMs <= nowMs &&
+            publishedQuestionIds.has(p.questionId) &&
+            (p.lastReviewedAtMs !== null ||
+              p.repetitions > 0 ||
+              p.mistakeCount > 0 ||
+              !p.isBookmarked)
+        ).length
         const pendingReportCount = isStaffUser
           ? platform.reports.filter((r) => r.status === "PENDING").length
           : 0
@@ -6540,9 +6597,13 @@ export const hubDb = {
         }
       }
 
+      const now = new Date()
+      const activeLiveWhere = buildActiveLiveExamsWhere(currentUser.id, now)
+
       const [
         userRow,
-        notifications,
+        notificationData,
+        liveExamCount,
         liveExams,
         dueReviewCount,
         pendingReportCount,
@@ -6556,22 +6617,30 @@ export const hubDb = {
           },
         }),
         ensureStarterNotificationsPrisma(currentUser.id),
+        prisma.exam.count({ where: activeLiveWhere }),
         prisma.exam.findMany({
-          where: {
-            deletedAt: null,
-            type: "LIVE_MODEL_TEST",
-            status: { in: ["PUBLISHED", "LIVE"] },
-          },
+          where: activeLiveWhere,
           select: {
             targetTrack: true,
             categoryRef: { select: { code: true } },
           },
-          take: 50,
+          take: 200,
         }),
         prisma.userQuestionProgress.count({
           where: {
             userId: currentUser.id,
-            nextReviewAt: { lte: new Date() },
+            nextReviewAt: { lte: now },
+            OR: [
+              { lastReviewedAt: { not: null } },
+              { repetitions: { gt: 0 } },
+              { mistakeCount: { gt: 0 } },
+              { isBookmarked: false },
+            ],
+            question: {
+              status: "PUBLISHED",
+              deletedAt: null,
+              AND: [excludeReservedLiveExamQuestionsWhere(now)],
+            },
           },
         }),
         isStaffUser
@@ -6591,12 +6660,12 @@ export const hubDb = {
         xp: Math.max(1, userRow?.contributorPoints ?? 1),
         streakDays: Math.max(1, userRow?.streakDays ?? 1),
         studentCode: userRow?.studentCode ?? computeStudentCode(currentUser.id),
-        liveExamCount: liveExams.length,
+        liveExamCount,
         dueReviewCount,
         pendingReportCount,
         activeLiveCategoryCodes,
-        notifications,
-        unreadNotificationCount: notifications.filter((n) => !n.read).length,
+        notifications: notificationData.notifications,
+        unreadNotificationCount: notificationData.unreadCount,
       }
     },
 
@@ -6612,8 +6681,9 @@ export const hubDb = {
         const dailyOutput = buildDailyOutput(currentUser.id)
         const lb = buildLeaderboard(currentUser, track)
         const notifications = getUserNotifications(currentUser.id)
-        const liveExamCount = platform.exams.filter(
-          (e) => e.status === "PUBLISHED" && e.type === "LIVE_MODEL_TEST"
+        const nowMs = Date.now()
+        const liveExamCount = platform.exams.filter((e) =>
+          isLiveExamActiveInMemory(e, currentUser.id, nowMs)
         ).length
         const totalQuestions =
           platform.questions.filter((q) => q.status === "PUBLISHED").length +
@@ -6634,13 +6704,14 @@ export const hubDb = {
         }
       }
 
+      const now = new Date()
       const todayDhaka = getDhakaDateForDb()
       const startDay = new Date(todayDhaka)
       startDay.setUTCDate(startDay.getUTCDate() - (safeDays - 1))
 
       const [
         lb,
-        notifications,
+        notificationData,
         activityRows,
         liveExamCount,
         publishedQCount,
@@ -6654,11 +6725,7 @@ export const hubDb = {
           where: { userId: currentUser.id, day: { gte: startDay } },
         }),
         prisma.exam.count({
-          where: {
-            status: "PUBLISHED",
-            deletedAt: null,
-            type: "LIVE_MODEL_TEST",
-          },
+          where: buildActiveLiveExamsWhere(currentUser.id, now),
         }),
         prisma.question.count({
           where: { status: "PUBLISHED", deletedAt: null },
@@ -6743,8 +6810,8 @@ export const hubDb = {
         dailyOutput,
         topLeaderboard: lb.entries.slice(0, 3),
         currentUserEntry: lb.currentUserEntry,
-        notifications,
-        unreadNotificationCount: notifications.filter((n) => !n.read).length,
+        notifications: notificationData.notifications,
+        unreadNotificationCount: notificationData.unreadCount,
         recentActivities,
       }
     },

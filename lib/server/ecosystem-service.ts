@@ -458,15 +458,18 @@ export async function getRoutineAndTodayAgenda(
     rawItems = state.exams
       .filter(
         (e) =>
-          (e.status === "PUBLISHED" || e.status === "LIVE" || e.status === "SCHEDULED") &&
-          e.visibility === "PUBLIC"
+          (e.status === "PUBLISHED" ||
+            e.status === "LIVE" ||
+            e.status === "SCHEDULED") &&
+          e.visibility === "PUBLIC" &&
+          (e.type === "LIVE_MODEL_TEST" || typeof e.startsAtMs === "number")
       )
       .map((e) => {
         const startsAtMs = e.startsAtMs ?? nowMs
         const endsAtMs = e.endsAtMs ?? null
         const dateIso = getDhakaDayKey(startsAtMs)
         const isUpcoming = typeof e.startsAtMs === "number" && e.startsAtMs > nowMs
-        const isCompleted = typeof endsAtMs === "number" && endsAtMs < nowMs
+        const isCompleted = typeof endsAtMs === "number" && endsAtMs <= nowMs
         const scheduleStatus: RoutineExamItem["scheduleStatus"] = isUpcoming
           ? "UPCOMING"
           : isCompleted
@@ -516,6 +519,8 @@ export async function getRoutineAndTodayAgenda(
         deletedAt: null,
         visibility: "PUBLIC",
         status: { in: ["PUBLISHED", "LIVE", "SCHEDULED"] },
+        questionBankPapers: { none: {} },
+        OR: [{ type: "LIVE_MODEL_TEST" }, { startsAt: { not: null } }],
       },
       include: {
         categoryRef: { select: { id: true, code: true, name: true } },
@@ -552,7 +557,7 @@ export async function getRoutineAndTodayAgenda(
       const anchorMs = startsAtMs ?? nowMs
       const dateIso = getDhakaDayKey(anchorMs)
       const isUpcoming = startsAtMs !== null && startsAtMs > nowMs
-      const isCompleted = endsAtMs !== null && endsAtMs < nowMs
+      const isCompleted = endsAtMs !== null && endsAtMs <= nowMs
       const scheduleStatus: RoutineExamItem["scheduleStatus"] = isUpcoming
         ? "UPCOMING"
         : isCompleted
@@ -595,7 +600,8 @@ export async function getRoutineAndTodayAgenda(
   // Compute Today's Agenda before narrow date filtering so header counters stay accurate
   const todayExams = rawItems.filter(
     (item) =>
-      item.scheduleStatus === "LIVE" || item.dateIso === todayIso
+      item.scheduleStatus === "LIVE" ||
+      (item.scheduleStatus === "UPCOMING" && item.dateIso === todayIso)
   )
   const todayAgenda: TodayAgendaSummary = {
     dateIso: todayIso,

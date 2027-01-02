@@ -5,7 +5,7 @@ import { SaveToPreparationButton } from "@/components/platform/save-to-preparati
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useWorkspaceStore } from "@/stores/use-workspace-store"
@@ -112,6 +112,7 @@ export function ExamsCatalogClient({
     setSelectedCode,
     getCategoryForExam,
   } = useWorkspaceCategory()
+  const queryClient = useQueryClient()
   const tab: ExamTab = section
   const [search, setSearch] = useState("")
   const [attemptStatus, setAttemptStatus] = useState<
@@ -179,6 +180,24 @@ export function ExamsCatalogClient({
   const counts = examsQuery.data?.counts
   const pagination = examsQuery.data?.pagination ?? null
   const loading = examsQuery.isFetching
+
+  useEffect(() => {
+    if (
+      tab !== "LIVE" ||
+      selectedCode !== "ALL" ||
+      debouncedSearch ||
+      typeof counts?.live !== "number"
+    ) {
+      return
+    }
+    queryClient.setQueryData(
+      queryKeys.workspaceSummary(true),
+      (prev: Record<string, unknown> | undefined) => {
+        if (!prev || prev.liveExamCount === counts.live) return prev
+        return { ...prev, liveExamCount: counts.live }
+      }
+    )
+  }, [counts?.live, debouncedSearch, queryClient, selectedCode, tab])
 
   const toggleReminder = (id: string) => {
     toggleExamReminder(id)
