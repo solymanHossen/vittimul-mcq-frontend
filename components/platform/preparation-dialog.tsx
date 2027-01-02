@@ -302,7 +302,7 @@ export function AddPreparationDialog({
     <Collapsible
       open={plannerExpanded}
       onOpenChange={setShowPlannerDetails}
-      className="flex flex-col gap-2.5"
+      className="flex flex-col gap-3 border-t border-border/60 pt-3 [&_[data-slot=toggle]]:min-h-10 [&_[data-slot=toggle-group-item]]:min-h-10"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -337,7 +337,7 @@ export function AddPreparationDialog({
         </div>
 
         <CollapsibleTrigger asChild>
-          <Button type="button" variant="ghost" size="xs">
+          <Button type="button" variant="ghost" size="xs" className="min-h-10 rounded-lg font-semibold">
             <Calendar data-icon="inline-start" aria-hidden="true" />
             Date &amp; Note
             <ChevronDown
@@ -422,13 +422,13 @@ export function AddPreparationDialog({
       }}
     >
       <DialogContent
-        className="max-h-11/12 overflow-y-auto sm:max-w-xl"
+        className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto rounded-2xl p-4 sm:max-w-xl sm:p-6 [&_[data-slot=field-label]]:text-sm [&_[data-slot=field-label]]:font-bold [&_[data-slot=select-trigger]]:h-12 [&_[data-slot=select-trigger]]:rounded-xl [&_[data-slot=select-trigger]]:text-base [&_[data-slot=select-trigger]]:font-semibold [&_[data-slot=input]]:h-12 [&_[data-slot=input]]:rounded-xl"
         showCloseButton={!create.isPending}
       >
         <DialogHeader>
-          <DialogTitle>Add to Preparation</DialogTitle>
+          <DialogTitle className="text-2xl font-extrabold tracking-tight">Add to Preparation</DialogTitle>
           <DialogDescription>
-            Save study topics, exams, or drills now and launch them anytime.
+            Choose what to study or practise next.
           </DialogDescription>
         </DialogHeader>
 
@@ -445,7 +445,7 @@ export function AddPreparationDialog({
             }
           }}
           aria-label="Select item type"
-          className="grid w-full grid-cols-2 sm:grid-cols-3"
+          className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3"
         >
           {KIND_OPTIONS.map((option) => {
             const Icon = option.icon
@@ -453,7 +453,7 @@ export function AddPreparationDialog({
               <ToggleGroupItem
                 key={option.value}
                 value={option.value}
-                className="w-full justify-start"
+                className="min-h-12 w-full justify-start gap-2 rounded-xl px-3 text-sm font-bold data-[state=on]:border-primary/60 data-[state=on]:bg-accent/60 data-[state=on]:text-accent-text"
               >
                 <Icon aria-hidden="true" />
                 <span className="truncate">{option.label}</span>
@@ -669,7 +669,7 @@ export function AddPreparationDialog({
                   ? !validCount
                   : !validSubject || (kind === "PRACTICE" && !validCount))
               }
-              className="w-full"
+              className="min-h-12 w-full rounded-xl text-base font-extrabold"
             >
               {create.isPending ? (
                 <Spinner data-icon="inline-start" />
