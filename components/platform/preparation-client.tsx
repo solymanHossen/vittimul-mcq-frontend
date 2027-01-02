@@ -68,6 +68,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { DatePicker } from "@/components/ui/date-picker"
 import {
   Dialog,
   DialogContent,
@@ -1861,11 +1862,12 @@ export function PreparationClient() {
                       </Button>
                     )}
                   </div>
-                  <Input
+                  <DatePicker
                     id="prep-edit-date"
-                    type="date"
                     value={editTargetDate}
-                    onChange={(e) => setEditTargetDate(e.target.value)}
+                    onChange={setEditTargetDate}
+                    placeholder="তারিখ বাছুন"
+                    aria-label="লক্ষ্য তারিখ"
                   />
                 </Field>
 

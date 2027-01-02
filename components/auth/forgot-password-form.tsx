@@ -15,7 +15,6 @@ import {
   AUTH_BUTTON_CLASS,
   AUTH_CARD_CLASS,
   AUTH_DESCRIPTION_CLASS,
-  AUTH_DIVIDER_CLASS,
   AUTH_FOOTER_LINK_CLASS,
   AUTH_ICON_BADGE_CLASS,
   AUTH_INFO_BANNER_CLASS,
@@ -25,6 +24,7 @@ import {
   AuthInlineInput,
 } from "@/components/auth/auth-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Separator } from "@/components/ui/separator"
 import {
   Card,
   CardContent,
@@ -181,9 +181,9 @@ export function ForgotPasswordForm() {
             <span>Reset links expire automatically for your security.</span>
           </div>
 
-          <div aria-hidden="true" className={AUTH_DIVIDER_CLASS} />
+          <Separator />
 
-          <p className="text-center text-[15px] leading-[1.25] font-semibold text-[#475569] sm:text-[15.5px] dark:text-[#a8b8cc]">
+          <p className="text-center text-[15px] leading-[1.25] font-semibold text-muted-foreground sm:text-[15.5px]">
             Remembered your password?{" "}
             <Link href="/login" className={AUTH_FOOTER_LINK_CLASS}>
               Sign in

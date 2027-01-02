@@ -51,7 +51,7 @@ export function StatCard({
       data-slot="stat-card"
       className={cn(
         CARD_SURFACE_CLASS,
-        "flex min-w-0 items-center gap-3.5 px-4 py-3.5",
+        "flex min-w-0 flex-col items-start gap-2.5 p-3 md:flex-row md:items-center md:gap-3.5 md:px-4 md:py-3.5",
         className
       )}
     >
@@ -67,7 +67,7 @@ export function StatCard({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-semibold text-muted-foreground">
+        <p className="text-xs font-semibold wrap-anywhere text-muted-foreground md:truncate">
           {label}
         </p>
         <div className="mt-1 flex flex-wrap items-baseline gap-1">

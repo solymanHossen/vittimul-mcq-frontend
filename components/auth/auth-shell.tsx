@@ -205,18 +205,18 @@ function AuthThemeSegmentedToggle() {
     <div
       role="group"
       aria-label="Color theme"
-      className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#eef2f6] p-[3px] dark:bg-[#1a2536]"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-muted p-[3px]"
     >
       <button
         type="button"
         onClick={() => setTheme("light")}
         aria-label="Switch to light theme"
-        className="inline-flex min-h-8 items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-[12px] leading-[1.15] font-bold text-[#0f172a] shadow-[0_1px_3px_rgba(15,23,42,0.07)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] sm:min-h-0 sm:gap-1.5 sm:pl-3 sm:pr-[13px] sm:text-[13px] dark:bg-transparent dark:font-semibold dark:text-[#8899ae] dark:shadow-none dark:hover:text-[#f1f5f9]"
+        className="inline-flex min-h-8 items-center gap-1 rounded-full bg-surface-elevated px-2.5 py-1.5 text-[12px] leading-[1.15] font-bold text-foreground shadow-2xs transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0 sm:gap-1.5 sm:pr-[13px] sm:pl-3 sm:text-[13px] dark:bg-transparent dark:font-semibold dark:text-muted-foreground dark:shadow-none dark:hover:text-foreground"
       >
         <Sun
           aria-hidden="true"
           strokeWidth={2}
-          className="size-[13.5px] shrink-0 text-[#006fbc] dark:text-[#8899ae]"
+          className="size-[13.5px] shrink-0 text-primary dark:text-muted-foreground"
         />
         <span className="sr-only min-[380px]:not-sr-only">Light</span>
       </button>
@@ -224,12 +224,12 @@ function AuthThemeSegmentedToggle() {
         type="button"
         onClick={() => setTheme("dark")}
         aria-label="Switch to dark theme"
-        className="inline-flex min-h-8 items-center gap-1 rounded-full bg-transparent px-2.5 py-1.5 text-[12px] leading-[1.15] font-semibold text-[#64748b] transition-colors duration-150 hover:text-[#0f172a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] sm:min-h-0 sm:gap-1.5 sm:pl-3 sm:pr-[13px] sm:text-[13px] dark:bg-[#121b29] dark:font-bold dark:text-[#f1f5f9] dark:shadow-[0_1px_3px_rgba(0,0,0,0.3)]"
+        className="inline-flex min-h-8 items-center gap-1 rounded-full bg-transparent px-2.5 py-1.5 text-[12px] leading-[1.15] font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0 sm:gap-1.5 sm:pr-[13px] sm:pl-3 sm:text-[13px] dark:bg-surface-elevated dark:font-bold dark:text-foreground dark:shadow-2xs"
       >
         <Moon
           aria-hidden="true"
           strokeWidth={1.9}
-          className="size-[13.5px] shrink-0 text-[#64748b] dark:text-[#7dc1ff]"
+          className="size-[13.5px] shrink-0 text-muted-foreground dark:text-accent-text"
         />
         <span className="sr-only min-[380px]:not-sr-only">Dark</span>
       </button>
@@ -246,22 +246,22 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     <AuthShowcaseContext.Provider value={setVariant}>
       <div
         lang="en"
-        className="grid min-h-svh overflow-x-clip bg-[#f8fafc] text-[#0f172a] lg:grid-cols-[668fr_772fr] dark:bg-[#0a101a] dark:text-[#f1f5f9]"
+        className="grid min-h-svh overflow-x-clip bg-background text-foreground lg:grid-cols-[668fr_772fr]"
       >
         <aside
-          className="relative hidden overflow-hidden border-r border-[#d2e2f3] bg-[linear-gradient(150deg,#f4f9ff_0%,#eaf3fe_55%,#dfecfc_100%)] lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:justify-between lg:px-10 lg:py-9 xl:px-12 xl:pt-9 xl:pb-10 dark:border-[#20324d] dark:bg-[linear-gradient(150deg,#111d30_0%,#0d1726_55%,#091220_100%)]"
+          className="relative hidden overflow-hidden border-r border-border bg-linear-to-br from-accent/70 via-accent/40 to-background lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:justify-between lg:px-10 lg:py-9 xl:px-12 xl:pt-9 xl:pb-10"
           aria-label="Vittimul MCQ study highlights"
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-[70px] left-[60px] h-[400px] w-[560px] rounded-full bg-white/55 blur-[110px] dark:bg-[#3da3ee]/10"
+            className="pointer-events-none absolute top-[70px] left-[60px] h-[400px] w-[560px] rounded-full bg-primary/10 blur-[110px]"
           />
 
           <div className="relative z-10 flex items-center justify-between gap-4">
             <Link
               href="/"
               aria-label="Vittimul MCQ Home"
-              className="inline-flex shrink-0 items-center transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#006fbc] dark:rounded-lg dark:bg-white/95 dark:px-2 dark:py-0.5"
+              className="inline-flex shrink-0 items-center transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring dark:rounded-lg dark:bg-white/95 dark:px-2 dark:py-0.5"
             >
               <Image
                 src={logoWordmark}
@@ -277,7 +277,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
               {TRACK_TAGS.map((tag) => (
                 <span
                   key={tag}
-                  className="inline-flex items-center rounded-full border border-[#cfe0f2] bg-white/78 px-[11px] py-[5px] text-[12px] leading-[1.15] font-bold text-[#0d3b66] dark:border-[#273d5e] dark:bg-[#142238]/80 dark:text-[#93c5fd]"
+                  className="inline-flex items-center rounded-full border border-primary/20 bg-surface-elevated/85 px-[11px] py-[5px] text-[12px] leading-[1.15] font-bold text-accent-text"
                 >
                   {tag}
                 </span>
@@ -285,7 +285,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="relative z-10 rounded-[24px] border border-[#d3e3f4] bg-white/92 p-[7px] shadow-[0_20px_44px_-16px_rgba(11,63,114,0.10),0_4px_10px_rgba(11,63,114,0.04)] dark:border-[#233654] dark:bg-[#132033]/90 dark:shadow-[0_20px_44px_-16px_rgba(0,0,0,0.5)]">
+          <div className="relative z-10 rounded-[24px] border border-border bg-surface-elevated/90 p-[7px] shadow-lg">
             <div className="relative aspect-[558/304] w-full overflow-hidden rounded-[18px]">
               <Image
                 src={showcase.image}
@@ -299,13 +299,11 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="relative z-10 flex flex-col gap-3.5">
-            <h2 className="font-display text-[clamp(2.5rem,3.75vw,3.375rem)] leading-[1.07] font-extrabold tracking-[-0.035em] text-[#0d1b2f] dark:text-[#f1f5f9]">
+            <h2 className="font-display text-[clamp(2.5rem,3.75vw,3.375rem)] leading-[1.07] font-extrabold tracking-[-0.035em] text-foreground">
               {showcase.line1}
-              <span className="block text-[#006fbc] dark:text-[#3da3ee]">
-                {showcase.line2}
-              </span>
+              <span className="block text-primary">{showcase.line2}</span>
             </h2>
-            <p className="max-w-[548px] text-[16.5px] leading-[1.5] font-semibold text-[#42546a] xl:text-[17.5px] dark:text-[#a8b8cc]">
+            <p className="max-w-[548px] text-[16.5px] leading-[1.5] font-semibold text-muted-foreground xl:text-[17.5px]">
               {showcase.subtitle}
             </p>
           </div>
@@ -314,9 +312,9 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             {showcase.pillars.map(({ title, description, icon: Icon }) => (
               <div
                 key={title}
-                className="flex items-center gap-3 rounded-[15px] border border-[#d3e3f4] bg-white/78 py-3.5 pl-3.5 pr-4 shadow-[0_4px_12px_-4px_rgba(11,63,114,0.04)] dark:border-[#233654] dark:bg-[#132033]/75 dark:shadow-none"
+                className="flex items-center gap-3 rounded-[15px] border border-border bg-surface-elevated/80 py-3.5 pr-4 pl-3.5 shadow-xs"
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-[11px] border border-[#c9e1fa] bg-[#e6f2fe] text-[#006fbc] dark:border-[#27466e] dark:bg-[#162d4d] dark:text-[#7dc1ff]">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-[11px] border border-primary/20 bg-accent text-accent-text">
                   <Icon
                     aria-hidden="true"
                     strokeWidth={1.8}
@@ -324,10 +322,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
                   />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[14.5px] leading-[1.2] font-extrabold text-[#0f172a] xl:text-[15.5px] dark:text-[#f1f5f9]">
+                  <p className="text-[14.5px] leading-[1.2] font-extrabold text-foreground xl:text-[15.5px]">
                     {title}
                   </p>
-                  <p className="mt-0.5 text-[12.5px] leading-[1.28] font-semibold text-[#4b5f74] xl:text-[13px] dark:text-[#9cb0c6]">
+                  <p className="mt-0.5 text-[12.5px] leading-[1.28] font-semibold text-muted-foreground xl:text-[13px]">
                     {description}
                   </p>
                 </div>
@@ -340,16 +338,16 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           id="main-content"
           className="flex min-h-svh flex-col justify-between px-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-8 lg:px-10 lg:py-8 xl:px-[52px]"
         >
-          <header className="sticky top-0 z-30 -mx-3.5 flex min-h-14 items-center justify-between gap-2.5 border-b border-[#e2e8f0]/75 bg-[#f8fafc]/95 px-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur-md sm:-mx-8 sm:min-h-16 sm:gap-3 sm:px-8 sm:py-3 lg:static lg:mx-0 lg:min-h-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none dark:border-[#243247]/80 dark:bg-[#0a101a]/95 lg:dark:bg-transparent">
+          <header className="sticky top-0 z-30 -mx-3.5 flex min-h-14 items-center justify-between gap-2.5 border-b border-border/80 bg-background/95 px-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur-md sm:-mx-8 sm:min-h-16 sm:gap-3 sm:px-8 sm:py-3 lg:static lg:mx-0 lg:min-h-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
             <Link
               href={showcase.backHref}
               aria-label={showcase.backLabel}
-              className="group inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-3 py-2 text-[13px] leading-[1.15] font-bold whitespace-nowrap text-[#0f172a] shadow-[0_1px_4px_rgba(15,23,42,0.04)] transition-[border-color,background-color,color,box-shadow,transform] duration-150 hover:border-[#cfe0f2] hover:bg-[#f4f9ff] hover:text-[#0067b2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] active:scale-[0.98] sm:min-h-[38px] sm:gap-[7px] sm:py-[9px] sm:pl-[13px] sm:pr-4 sm:text-[14px] dark:border-[#2a3b54] dark:bg-[#121b29] dark:text-[#f1f5f9] dark:shadow-none dark:hover:border-[#3da3ee]/45 dark:hover:bg-[#162740] dark:hover:text-[#7dc1ff]"
+              className="group inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-3 py-2 text-[13px] leading-[1.15] font-bold whitespace-nowrap text-foreground shadow-2xs transition-[border-color,background-color,color,box-shadow,transform] duration-150 hover:border-primary/35 hover:bg-accent hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] sm:min-h-[38px] sm:gap-[7px] sm:py-[9px] sm:pr-4 sm:pl-[13px] sm:text-[14px]"
             >
               <ChevronLeft
                 aria-hidden="true"
                 strokeWidth={2}
-                className="size-[15px] shrink-0 text-[#475569] transition-[transform,color] duration-150 group-hover:-translate-x-0.5 group-hover:text-[#0067b2] dark:text-[#a8b8cc] dark:group-hover:text-[#7dc1ff]"
+                className="size-[15px] shrink-0 text-muted-foreground transition-[transform,color] duration-150 group-hover:-translate-x-0.5 group-hover:text-accent-text"
               />
               <span className="sm:hidden">{showcase.backMobileLabel}</span>
               <span className="hidden sm:inline">{showcase.backLabel}</span>
@@ -358,7 +356,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </header>
 
           <div className="flex flex-1 flex-col items-center justify-start gap-3 pt-3.5 pb-5 sm:justify-center sm:gap-5 sm:py-8 lg:py-4">
-            {/* Mobile (< sm): single minimal wordmark only — zero pills, zero duplicate icon */}
+            {/* Mobile (< sm): single minimal wordmark only */}
             <div className="flex w-full max-w-[512px] items-center justify-center pt-1 pb-0.5 sm:hidden">
               <Link
                 href="/"
@@ -376,8 +374,8 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
 
-            {/* Tablet (sm to < lg): clean editorial summary card with matching per-screen thumbnail */}
-            <div className="hidden w-full max-w-[512px] items-center justify-between gap-5 rounded-[20px] border border-[#d3e3f4] bg-[linear-gradient(150deg,#f4f9ff_0%,#e7f1fd_100%)] px-5 py-4 shadow-[0_10px_28px_-16px_rgba(11,63,114,0.12)] sm:flex lg:hidden dark:border-[#233654] dark:bg-[linear-gradient(150deg,#111d30_0%,#0d1726_100%)] dark:shadow-none">
+            {/* Tablet (sm to < lg): clean editorial summary card */}
+            <div className="hidden w-full max-w-[512px] items-center justify-between gap-5 rounded-[20px] border border-border bg-linear-to-br from-accent/70 to-accent/35 px-5 py-4 shadow-sm sm:flex lg:hidden">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Link
@@ -394,24 +392,22 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
                     />
                   </Link>
                 </div>
-                <p className="mt-2 font-display text-[17px] leading-tight font-extrabold tracking-tight text-[#0d1b2f] dark:text-[#f1f5f9]">
+                <p className="mt-2 font-display text-[17px] leading-tight font-extrabold tracking-tight text-foreground">
                   {showcase.line1}{" "}
-                  <span className="text-[#006fbc] dark:text-[#3da3ee]">
-                    {showcase.line2}
-                  </span>
+                  <span className="text-primary">{showcase.line2}</span>
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   {TRACK_TAGS.map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-full border border-[#cfe0f2] bg-white/85 px-2.5 py-0.5 text-[11px] font-bold text-[#0d3b66] dark:border-[#273d5e] dark:bg-[#142238]/85 dark:text-[#93c5fd]"
+                      className="rounded-full border border-primary/20 bg-surface-elevated/85 px-2.5 py-0.5 text-[11px] font-bold text-accent-text"
                     >
                       {tag}
                     </span>
                   ))}
                 </div>
               </div>
-              <div className="shrink-0 rounded-[14px] border border-[#d3e3f4] bg-white/92 p-1 shadow-xs dark:border-[#233654] dark:bg-[#132033]/90">
+              <div className="shrink-0 rounded-[14px] border border-border bg-surface-elevated/90 p-1 shadow-xs">
                 <div className="relative h-[78px] w-[136px] overflow-hidden rounded-[10px]">
                   <Image
                     src={showcase.image}
@@ -428,22 +424,22 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             <div className="w-full max-w-[512px]">{children}</div>
           </div>
 
-          <footer className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 pt-2 text-[12.5px] leading-[1.2] font-semibold text-[#64748b] sm:gap-x-7 sm:text-[13.5px] dark:text-[#8899ae]">
+          <footer className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 pt-2 text-[12.5px] leading-[1.2] font-semibold text-muted-foreground sm:gap-x-7 sm:text-[13.5px]">
             <Link
               href="/privacy"
-              className="py-1 underline-offset-4 transition-colors hover:text-[#0f172a] hover:underline sm:py-0 dark:hover:text-[#f1f5f9]"
+              className="py-1 underline-offset-4 transition-colors hover:text-foreground hover:underline sm:py-0"
             >
               Privacy Policy
             </Link>
             <Link
               href="/terms"
-              className="py-1 underline-offset-4 transition-colors hover:text-[#0f172a] hover:underline sm:py-0 dark:hover:text-[#f1f5f9]"
+              className="py-1 underline-offset-4 transition-colors hover:text-foreground hover:underline sm:py-0"
             >
               Terms
             </Link>
             <Link
               href="/refund-policy"
-              className="py-1 underline-offset-4 transition-colors hover:text-[#0f172a] hover:underline sm:py-0 dark:hover:text-[#f1f5f9]"
+              className="py-1 underline-offset-4 transition-colors hover:text-foreground hover:underline sm:py-0"
             >
               Refund Policy
             </Link>

@@ -41,6 +41,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
+import { DatePicker } from "@/components/ui/date-picker"
 import {
   Dialog,
   DialogContent,
@@ -357,12 +358,13 @@ export function AddPreparationDialog({
             <FieldLabel htmlFor="prep-add-date" className="sr-only">
               লক্ষ্য তারিখ
             </FieldLabel>
-            <Input
+            <DatePicker
               id="prep-add-date"
-              type="date"
               value={targetDate}
-              onChange={(e) => setTargetDate(e.target.value)}
+              onChange={setTargetDate}
               disabled={create.isPending}
+              placeholder="তারিখ বাছুন"
+              aria-label="লক্ষ্য তারিখ"
             />
           </Field>
           <Field>

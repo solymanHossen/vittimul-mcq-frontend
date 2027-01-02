@@ -75,6 +75,7 @@ import type {
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { DateTimePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -5382,22 +5383,36 @@ export function AdminStudioClient({
                     <FieldLabel htmlFor="ex-start">
                       Schedule Start (Optional)
                     </FieldLabel>
-                    <Input
-                      id="ex-start"
-                      type="datetime-local"
-                      className={MODAL_INPUT_CLASS}
-                      {...examForm.register("startsAt")}
+                    <Controller
+                      control={examForm.control}
+                      name="startsAt"
+                      render={({ field }) => (
+                        <DateTimePicker
+                          id="ex-start"
+                          value={field.value ?? ""}
+                          onChange={field.onChange}
+                          placeholder="Select start date & time"
+                          className={MODAL_INPUT_CLASS}
+                        />
+                      )}
                     />
                   </Field>
                   <Field className="sm:col-span-6">
                     <FieldLabel htmlFor="ex-end">
                       Close &amp; Publish Result Time (Anti-Leak)
                     </FieldLabel>
-                    <Input
-                      id="ex-end"
-                      type="datetime-local"
-                      className={MODAL_INPUT_CLASS}
-                      {...examForm.register("endsAt")}
+                    <Controller
+                      control={examForm.control}
+                      name="endsAt"
+                      render={({ field }) => (
+                        <DateTimePicker
+                          id="ex-end"
+                          value={field.value ?? ""}
+                          onChange={field.onChange}
+                          placeholder="Select close & publish time"
+                          className={MODAL_INPUT_CLASS}
+                        />
+                      )}
                     />
                   </Field>
                 </div>

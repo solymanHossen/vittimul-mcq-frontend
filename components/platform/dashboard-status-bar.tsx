@@ -436,7 +436,7 @@ export function DashboardStatusBar({
                 </AlertDescription>
               </Alert>
             ) : liveExamsQuery.isPending && !liveExamsQuery.data ? (
-              <div className="space-y-2" role="status">
+              <div className="flex flex-col gap-2" role="status">
                 <span className="sr-only">Loading live exams…</span>
                 {Array.from({ length: 3 }).map((_, i) => (
                   <Skeleton key={i} className="h-20 rounded-xl" />
@@ -560,7 +560,7 @@ export function DashboardStatusBar({
               Daily Question Goal
             </PopoverTitle>
           </PopoverHeader>
-          <div className="space-y-4 rounded-2xl bg-muted/45 p-4">
+          <div className="flex flex-col gap-4 rounded-2xl bg-muted/45 p-4">
             <div className="flex items-end justify-between gap-3">
               <p className="text-4xl font-semibold tracking-tight tabular-nums">
                 {todaySolved}

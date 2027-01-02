@@ -738,7 +738,7 @@ export function PrintableOmrDialog({
         </DialogHeader>
         <div className="rounded-md border border-border bg-muted/35 p-4 text-xs leading-relaxed font-medium text-muted-foreground">
           <p className="font-bold text-foreground">{examTitle}</p>
-          <ul className="mt-2 list-disc space-y-1 pl-4">
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
             <li>৪ কলামে সাজানো {safeCount} টি প্রশ্নের ক/খ/গ/ঘ বাবল শিট</li>
             <li>A4 সাইজে সরাসরি প্রিন্ট বা Save as PDF করা যাবে</li>
             <li>OMR মোডে পরীক্ষা দিলে অতিরিক্ত সময় পাবেন</li>

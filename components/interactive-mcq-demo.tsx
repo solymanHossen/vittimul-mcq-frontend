@@ -16,6 +16,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { FieldLegend, FieldSet } from "@/components/ui/field"
 import { Label } from "@/components/ui/label"
+import { Progress } from "@/components/ui/progress"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { cn } from "@/lib/utils"
 
@@ -196,19 +197,12 @@ export function InteractiveMcqDemo() {
       </div>
 
       {/* Accessible animated progress bar */}
-      <div
-        role="progressbar"
-        aria-label="অনুশীলনের অগ্রগতি"
-        aria-valuenow={currentIndex + 1}
-        aria-valuemin={1}
-        aria-valuemax={sampleQuestions.length}
-        className="mt-4 h-1 w-full overflow-hidden rounded-full bg-background"
-      >
-        <div
-          className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
+      <Progress
+        value={progressPercent}
+        max={100}
+        label="অনুশীলনের অগ্রগতি"
+        className="mt-4 h-1 bg-background"
+      />
 
       {/* Category, Question & Scoring Hint */}
       <div className="mt-6">

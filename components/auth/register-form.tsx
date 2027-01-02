@@ -23,12 +23,12 @@ import { getDefaultWorkspaceRoute } from "@/auth.config"
 import { useAuth } from "@/components/auth-provider"
 import { useSyncAuthShowcase } from "@/components/auth/auth-shell"
 import type { SafeUser } from "@/types/auth"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
   AUTH_BUTTON_CLASS,
   AUTH_CARD_CLASS,
   AUTH_DESCRIPTION_CLASS,
-  AUTH_DIVIDER_CLASS,
   AUTH_FOOTER_LINK_CLASS,
   AUTH_INFO_BANNER_CLASS,
   AUTH_LABEL_CLASS,
@@ -45,6 +45,7 @@ import {
 } from "@/components/auth/auth-input"
 import { PhoneInput } from "@/components/auth/phone-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Card,
@@ -306,7 +307,7 @@ export function RegisterForm({
                 <Mail
                   aria-hidden="true"
                   strokeWidth={1.9}
-                  className="size-3.5 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] sm:size-4 dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                  className="size-3.5 shrink-0 text-muted-foreground transition-colors group-data-[state=active]:text-primary sm:size-4"
                 />
                 <span>
                   Email
@@ -320,7 +321,7 @@ export function RegisterForm({
                 <Smartphone
                   aria-hidden="true"
                   strokeWidth={1.8}
-                  className="size-3.5 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] sm:size-4 dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                  className="size-3.5 shrink-0 text-muted-foreground transition-colors group-data-[state=active]:text-primary sm:size-4"
                 />
                 <span>Mobile OTP</span>
               </TabsTrigger>
@@ -450,11 +451,11 @@ export function RegisterForm({
 
           <TabsContent value="mobile" className="mt-0">
             {!smsEnabled ? (
-              <div className="flex flex-col gap-3 rounded-[14px] border border-[#e2e8f0] bg-[#f8fafc] p-5 text-center dark:border-[#243247] dark:bg-[#0d1520]">
-                <p className="text-[15.5px] font-bold text-[#0f172a] dark:text-[#f1f5f9]">
+              <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-muted/40 p-5 text-center">
+                <p className="text-[15.5px] font-bold text-foreground">
                   Mobile SMS OTP is currently unavailable
                 </p>
-                <p className="text-[14px] font-medium text-[#475569] dark:text-[#a8b8cc]">
+                <p className="text-sm font-medium text-muted-foreground">
                   Create your account with Email &amp; Password to receive your
                   6-digit verification code right away.
                 </p>
@@ -462,7 +463,7 @@ export function RegisterForm({
                   type="button"
                   size="sm"
                   onClick={() => setActiveTab("email")}
-                  className="mx-auto h-10 rounded-[10px] bg-[#006fbc] px-4 font-bold text-white hover:bg-[#005fa3] dark:bg-[#3da3ee] dark:text-[#061124]"
+                  className="mx-auto h-10 rounded-[10px] px-4 font-bold"
                 >
                   Use Email &amp; Password
                 </Button>
@@ -543,7 +544,7 @@ export function RegisterForm({
                         />
                       )}
                     />
-                    <p className="pl-0.5 text-[12.5px] leading-snug font-semibold text-[#64748b] dark:text-[#8899ae]">
+                    <p className="pl-0.5 text-[12.5px] leading-snug font-semibold text-muted-foreground">
                       Supports English and বাংলা digits (0-9 / ০-৯)
                     </p>
                     <FieldError
@@ -573,12 +574,12 @@ export function RegisterForm({
                 noValidate
                 className="flex flex-col gap-5"
               >
-                <div className={`${AUTH_INFO_BANNER_CLASS} justify-between`}>
-                  <span className="inline-flex min-w-0 items-center gap-2 text-[#0f172a] dark:text-[#f1f5f9]">
+                <div className={cn(AUTH_INFO_BANNER_CLASS, "justify-between")}>
+                  <span className="inline-flex min-w-0 items-center gap-2 text-foreground">
                     <Smartphone
                       aria-hidden="true"
                       strokeWidth={1.9}
-                      className="size-4 shrink-0 text-[#006fbc] dark:text-[#3da3ee]"
+                      className="size-4 shrink-0 text-primary"
                     />
                     <span className="truncate font-bold">
                       Sent to {maskedPhone || verifiedPhone}
@@ -591,14 +592,14 @@ export function RegisterForm({
                       setServerError("")
                       setDevOtp("")
                     }}
-                    className="shrink-0 text-[13.5px] font-extrabold text-[#0067b2] underline-offset-4 hover:underline dark:text-[#7dc1ff]"
+                    className="shrink-0 text-[13.5px] font-extrabold text-accent-text underline-offset-4 hover:underline"
                   >
                     Change
                   </button>
                 </div>
 
                 {devOtp && (
-                  <Alert className="flex flex-wrap items-center justify-between gap-2 bg-[#e3f1ff] py-2.5 text-sm dark:bg-[#163052]">
+                  <Alert className="flex flex-wrap items-center justify-between gap-2 border-primary/20 bg-accent py-2.5 text-sm text-foreground">
                     <span>
                       Dev OTP:{" "}
                       <strong className="font-mono font-semibold">
@@ -614,7 +615,7 @@ export function RegisterForm({
                           shouldValidate: true,
                         })
                       }
-                      className="h-auto p-0 text-xs font-bold text-[#0067b2] dark:text-[#7dc1ff]"
+                      className="h-auto p-0 text-xs font-bold text-accent-text"
                     >
                       Fill OTP
                     </Button>
@@ -638,12 +639,15 @@ export function RegisterForm({
                       type="button"
                       onClick={handleResendMobileOtp}
                       disabled={resendingOtp || resendCooldownSec > 0}
-                      className="inline-flex min-h-8 items-center gap-1.5 text-[12.5px] font-bold text-[#64748b] transition-colors hover:text-[#0067b2] disabled:cursor-not-allowed disabled:opacity-70 sm:min-h-0 dark:text-[#8899ae] dark:hover:text-[#7dc1ff]"
+                      className="inline-flex min-h-8 items-center gap-1.5 text-[12.5px] font-bold text-muted-foreground transition-colors hover:text-accent-text disabled:cursor-not-allowed disabled:opacity-70 sm:min-h-0"
                     >
                       <RefreshCw
                         aria-hidden="true"
                         strokeWidth={1.9}
-                        className={`size-3.5 ${resendingOtp ? "animate-spin" : ""}`}
+                        className={cn(
+                          "size-3.5",
+                          resendingOtp && "animate-spin"
+                        )}
                       />
                       <span>
                         {resendingOtp
@@ -707,8 +711,8 @@ export function RegisterForm({
       </CardContent>
 
       <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent px-0 pt-0 pb-6 text-center sm:gap-5 sm:pb-10">
-        <div aria-hidden="true" className={AUTH_DIVIDER_CLASS} />
-        <p className="text-[15px] leading-[1.25] font-semibold text-[#475569] sm:text-[15.5px] dark:text-[#a8b8cc]">
+        <Separator />
+        <p className="text-[15px] leading-tight font-semibold text-muted-foreground sm:text-[15.5px]">
           Already have an account?{" "}
           <Link href="/login" className={AUTH_FOOTER_LINK_CLASS}>
             Sign in

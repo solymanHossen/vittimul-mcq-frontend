@@ -95,6 +95,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
+import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -2657,11 +2658,18 @@ export function AdminBillingPanel() {
                   >
                     Expires
                   </FieldLabel>
-                  <Input
-                    id="c-exp"
-                    type="date"
-                    className={MODAL_INPUT_CLASS}
-                    {...couponForm.register("expiresAt")}
+                  <Controller
+                    control={couponForm.control}
+                    name="expiresAt"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="c-exp"
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        placeholder="Select expiry date"
+                        className={MODAL_INPUT_CLASS}
+                      />
+                    )}
                   />
                 </Field>
               </div>

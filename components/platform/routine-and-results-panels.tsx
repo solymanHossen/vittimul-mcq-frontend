@@ -31,6 +31,7 @@ import type {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { DatePicker } from "@/components/ui/date-picker"
 import {
   Dialog,
   DialogContent,
@@ -47,7 +48,6 @@ import {
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table"
-import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -263,7 +263,13 @@ export function ExamRoutinePanel() {
             <Button size="sm" variant={!dateFilter ? "secondary" : "ghost"} aria-pressed={!dateFilter} onClick={() => setDateFilter("")} className="h-9 rounded-md px-3 text-sm font-bold">All dates</Button>
             <Button size="sm" variant={dateFilter === agenda?.dateIso ? "secondary" : "ghost"} aria-pressed={dateFilter === agenda?.dateIso} disabled={!agenda} onClick={() => agenda && setDateFilter(agenda.dateIso)} className="h-9 rounded-md px-3 text-sm font-bold">Today</Button>
           </div>
-          <Input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} aria-label="Go to date" className="h-11 w-auto min-w-0 flex-1 rounded-lg text-sm font-bold sm:w-44 sm:flex-none" />
+          <DatePicker
+            value={dateFilter}
+            onChange={setDateFilter}
+            placeholder="Go to date"
+            aria-label="Go to date"
+            className="h-10 w-auto min-w-0 flex-1 rounded-lg text-sm font-bold sm:w-44 sm:flex-none"
+          />
         </div>
 
         <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">

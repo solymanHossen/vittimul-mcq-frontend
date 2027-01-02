@@ -494,7 +494,7 @@ export function AiTutorClient() {
           aria-label="AI Tutor conversation"
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex h-152 min-w-0 flex-col overflow-hidden"
+            "flex h-[clamp(24rem,calc(100dvh-12rem),38rem)] min-w-0 flex-col overflow-hidden md:h-152"
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-5 py-4 sm:px-6">

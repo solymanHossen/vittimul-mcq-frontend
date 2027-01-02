@@ -171,7 +171,7 @@ export function AudioStudyPlayer({
         "rounded-xl border border-primary/30 bg-surface-elevated/95 p-3.5 shadow-xl backdrop-blur-md",
         embedded
           ? "w-full"
-          : "fixed inset-x-0 bottom-16 z-40 mx-auto w-[min(42rem,calc(100vw-1.5rem))] md:bottom-4"
+          : "fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-40 mx-auto w-[min(42rem,calc(100vw-1.5rem))] md:bottom-4"
       )}
     >
       <div className="flex items-start justify-between gap-3">

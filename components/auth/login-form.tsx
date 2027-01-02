@@ -2,21 +2,17 @@
 
 import { useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import Image from "next/image"
 import Link from "next/link"
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   CheckCircle2,
-  Eye,
-  EyeOff,
   Lock,
   Mail,
   RefreshCw,
   ShieldCheck,
   Smartphone,
 } from "lucide-react"
-import logoIcon from "@/public/images/vittimul-logo-icon.png"
 import api, { ApiError } from "@/lib/api"
 import {
   loginSchema,
@@ -34,9 +30,37 @@ import { getDefaultWorkspaceRoute } from "@/auth.config"
 import { useAuth } from "@/components/auth-provider"
 import { useSyncAuthShowcase } from "@/components/auth/auth-shell"
 import type { SafeUser } from "@/types/auth"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import {
+  AUTH_BUTTON_CLASS,
+  AUTH_CARD_CLASS,
+  AUTH_DESCRIPTION_CLASS,
+  AUTH_FOOTER_LINK_CLASS,
+  AUTH_INFO_BANNER_CLASS,
+  AUTH_INPUT_CLASS,
+  AUTH_LABEL_CLASS,
+  AUTH_OTP_GROUP_CLASS,
+  AUTH_OTP_SLOT_CLASS,
+  AUTH_PHONE_INPUT_CLASS,
+  AUTH_TAB_LIST_CLASS,
+  AUTH_TAB_TRIGGER_CLASS,
+  AUTH_TITLE_CLASS,
+  AuthCardLogoMark,
+  AuthInlineInput,
+  AuthShowHidePill,
+} from "@/components/auth/auth-input"
 import { PhoneInput } from "@/components/auth/phone-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Separator } from "@/components/ui/separator"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Card,
@@ -58,19 +82,6 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp"
 import { Spinner } from "@/components/ui/spinner"
-
-const LOGIN_LABEL_CLASS =
-  "pl-0.5 text-sm leading-tight font-bold text-[#0f172a] sm:text-[15px] dark:text-[#f1f5f9]"
-
-const LOGIN_INPUT_BASE_CLASS =
-  "h-13 w-full rounded-[13px] border border-[#cbd5e1] bg-white text-base font-medium text-[#0f172a] outline-none transition-[border-color,box-shadow] duration-150 placeholder:font-normal placeholder:text-[#94a3b8] hover:border-[#94a3b8] focus-visible:border-[#006fbc] focus-visible:ring-[3px] focus-visible:ring-[#006fbc]/12 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/15 disabled:cursor-not-allowed disabled:opacity-55 sm:h-14 sm:text-[16.5px] [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_#ffffff] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f172a] dark:border-[#33445c] dark:bg-[#0d1520] dark:text-[#f1f5f9] dark:placeholder:text-[#64748b] dark:hover:border-[#475d7c] dark:focus-visible:border-[#3da3ee] dark:focus-visible:ring-[#3da3ee]/16 dark:[&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_#0d1520] dark:[&:-webkit-autofill]:[-webkit-text-fill-color:#f1f5f9]"
-
-const LOGIN_INPUT_CLASS = `${LOGIN_INPUT_BASE_CLASS} px-4`
-const LOGIN_INPUT_WITH_ICON_CLASS = `${LOGIN_INPUT_BASE_CLASS} pl-11 pr-4`
-const LOGIN_PASSWORD_INPUT_CLASS = `${LOGIN_INPUT_BASE_CLASS} pl-11 pr-24`
-
-const LOGIN_BUTTON_CLASS =
-  "h-13 w-full rounded-[13px] border-0 bg-[#006fbc] px-6 text-base leading-tight font-extrabold tracking-[-0.01em] text-white shadow-[0_10px_22px_-8px_rgba(0,111,188,0.25)] transition-[background-color,box-shadow,transform] duration-150 hover:bg-[#005fa3] hover:shadow-[0_14px_26px_-8px_rgba(0,111,188,0.32)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] active:scale-[0.99] disabled:opacity-55 sm:h-14 sm:text-lg dark:bg-[#3da3ee] dark:text-[#061124] dark:shadow-[0_10px_24px_-8px_rgba(61,163,238,0.3)] dark:hover:bg-[#5bb5f4]"
 
 interface LoginResponse {
   user: SafeUser
@@ -324,35 +335,18 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
   useSyncAuthShowcase(isMobileOtpVerify ? "login-otp" : null)
 
   return (
-    <Card className="w-full gap-4 rounded-2xl border border-[#e2e8f0]/90 bg-white px-4 pt-5 pb-6 shadow-[0_12px_32px_-16px_rgba(11,53,97,0.08),0_1px_4px_rgba(11,53,97,0.03)] sm:gap-6 sm:rounded-[22px] sm:border-[#e2e8f0] sm:px-[44px] sm:pt-[40px] sm:pb-[40px] sm:shadow-[0_22px_48px_-16px_rgba(11,53,97,0.07),0_2px_6px_rgba(11,53,97,0.025)] dark:border-[#243247] dark:bg-[#121b29] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.45)] sm:dark:shadow-[0_22px_48px_-16px_rgba(0,0,0,0.48)]">
-      <CardHeader className="flex flex-col items-start gap-2.5 p-0 text-left sm:gap-[14px]">
-        <Link
-          href="/"
-          aria-label="Vittimul MCQ Home"
-          className="relative hidden size-10 shrink-0 items-center justify-center overflow-hidden rounded-[11px] transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#006fbc] lg:inline-flex lg:size-[42px] dark:bg-white/95 dark:p-0.5"
-        >
-          <Image
-            src={logoIcon}
-            alt="Vittimul MCQ"
-            width={84}
-            height={84}
-            preload
-            className="size-full object-contain"
-          />
-        </Link>
-        <div className="flex flex-col gap-1 sm:gap-[7px]">
-          <CardTitle
-            role="heading"
-            aria-level={1}
-            className="font-display text-[26px] leading-[1.15] font-extrabold tracking-tight text-[#0f172a] min-[400px]:text-3xl sm:text-4xl sm:leading-tight dark:text-[#f1f5f9]"
-          >
+    <Card className={AUTH_CARD_CLASS}>
+      <CardHeader className="flex flex-col items-start gap-2.5 p-0 text-left sm:gap-3.5">
+        <AuthCardLogoMark />
+        <div className="flex flex-col gap-1 sm:gap-1.5">
+          <CardTitle role="heading" aria-level={1} className={AUTH_TITLE_CLASS}>
             {otpStep === "onboarding"
               ? "Complete your profile"
               : isMobileOtpVerify
                 ? "Enter 6-digit code"
                 : "Welcome back"}
           </CardTitle>
-          <CardDescription className="text-[15px] leading-relaxed font-semibold text-[#475569] sm:text-base dark:text-[#a8b8cc]">
+          <CardDescription className={AUTH_DESCRIPTION_CLASS}>
             {otpStep === "onboarding"
               ? "Tell us your name and target exam so we can personalize your study plan."
               : isMobileOtpVerify
@@ -443,18 +437,17 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
               >
                 <FieldLabel
                   htmlFor="onboarding-name"
-                  className={LOGIN_LABEL_CLASS}
+                  className={AUTH_LABEL_CLASS}
                 >
                   Full name
                 </FieldLabel>
-                <input
+                <AuthInlineInput
                   id="onboarding-name"
                   type="text"
                   placeholder="Enter your full name"
                   autoComplete="name"
                   disabled={onboardingForm.formState.isSubmitting}
                   aria-invalid={Boolean(onboardingForm.formState.errors.name)}
-                  className={LOGIN_INPUT_CLASS}
                   {...onboardingForm.register("name")}
                 />
                 <FieldError
@@ -466,26 +459,40 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
               <Field>
                 <FieldLabel
                   htmlFor="onboarding-track"
-                  className={LOGIN_LABEL_CLASS}
+                  className={AUTH_LABEL_CLASS}
                 >
                   Target exam
                 </FieldLabel>
-                <select
-                  id="onboarding-track"
-                  disabled={onboardingForm.formState.isSubmitting}
-                  {...onboardingForm.register("targetTrack")}
-                  className={LOGIN_INPUT_CLASS}
-                >
-                  {TARGET_TRACK_OPTIONS.map((opt) => (
-                    <option
-                      key={opt.value}
-                      value={opt.value}
-                      className="bg-popover text-popover-foreground"
+                <Controller
+                  name="targetTrack"
+                  control={onboardingForm.control}
+                  render={({ field }) => (
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={onboardingForm.formState.isSubmitting}
                     >
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                      <SelectTrigger
+                        id="onboarding-track"
+                        className={cn(
+                          AUTH_INPUT_CLASS,
+                          "data-[size=default]:h-13 sm:data-[size=default]:h-14"
+                        )}
+                      >
+                        <SelectValue placeholder="Select target exam" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {TARGET_TRACK_OPTIONS.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </Field>
 
               <Field
@@ -495,30 +502,23 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
               >
                 <FieldLabel
                   htmlFor="onboarding-email"
-                  className={LOGIN_LABEL_CLASS}
+                  className={AUTH_LABEL_CLASS}
                 >
                   Email address{" "}
-                  <span className="font-semibold text-[#64748b] dark:text-[#8899ae]">
+                  <span className="font-semibold text-muted-foreground">
                     (optional)
                   </span>
                 </FieldLabel>
-                <div className="group/onb-email relative">
-                  <Mail
-                    aria-hidden="true"
-                    strokeWidth={1.8}
-                    className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-[#94a3b8] transition-colors group-focus-within/onb-email:text-[#006fbc] dark:text-[#64748b] dark:group-focus-within/onb-email:text-[#3da3ee]"
-                  />
-                  <input
-                    id="onboarding-email"
-                    type="email"
-                    placeholder="name@example.com"
-                    autoComplete="email"
-                    disabled={onboardingForm.formState.isSubmitting}
-                    aria-invalid={Boolean(onboardingForm.formState.errors.email)}
-                    className={LOGIN_INPUT_WITH_ICON_CLASS}
-                    {...onboardingForm.register("email")}
-                  />
-                </div>
+                <AuthInlineInput
+                  id="onboarding-email"
+                  type="email"
+                  placeholder="name@example.com"
+                  autoComplete="email"
+                  icon={<Mail />}
+                  disabled={onboardingForm.formState.isSubmitting}
+                  aria-invalid={Boolean(onboardingForm.formState.errors.email)}
+                  {...onboardingForm.register("email")}
+                />
                 <FieldError
                   errors={[onboardingForm.formState.errors.email]}
                   className="pl-0.5"
@@ -529,7 +529,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
             <Button
               type="submit"
               size="lg"
-              className={LOGIN_BUTTON_CLASS}
+              className={AUTH_BUTTON_CLASS}
               disabled={onboardingForm.formState.isSubmitting}
             >
               {onboardingForm.formState.isSubmitting && (
@@ -544,7 +544,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
               type="button"
               variant="ghost"
               size="sm"
-              className="mx-auto text-[15px] font-bold text-[#64748b] hover:text-[#0f172a] dark:text-[#8899ae] dark:hover:text-[#f1f5f9]"
+              className="mx-auto text-[15px] font-bold text-muted-foreground hover:text-foreground"
               onClick={() => {
                 router.push(resolveDestination(pendingUserRole))
                 router.refresh()
@@ -564,15 +564,12 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
             className="flex flex-col gap-5 sm:gap-6"
           >
             {!isMobileOtpVerify && (
-              <TabsList className="grid h-12 w-full grid-cols-2 gap-1 rounded-[13px] bg-[#eef2f6] p-1 sm:h-[54px] sm:gap-[5px] sm:rounded-[14px] sm:p-[5px] dark:bg-[#1a2536]">
-                <TabsTrigger
-                  value="password"
-                  className="group h-full min-w-0 gap-1.5 rounded-[9px] px-2 text-[13.5px] font-semibold whitespace-nowrap text-[#475569] transition-[background-color,color,box-shadow] duration-150 data-[state=active]:border data-[state=active]:border-[#e2e8f0] data-[state=active]:bg-white data-[state=active]:font-bold data-[state=active]:text-[#0f172a] data-[state=active]:shadow-[0_2px_4px_rgba(15,23,42,0.06)] sm:gap-2 sm:rounded-[10px] sm:px-3 sm:text-[15px] dark:text-[#a8b8cc] dark:data-[state=active]:border-[#243247] dark:data-[state=active]:bg-[#121b29] dark:data-[state=active]:text-[#f1f5f9]"
-                >
+              <TabsList className={AUTH_TAB_LIST_CLASS}>
+                <TabsTrigger value="password" className={AUTH_TAB_TRIGGER_CLASS}>
                   <Mail
                     aria-hidden="true"
                     strokeWidth={1.9}
-                    className="size-3.5 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] sm:size-4 dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                    className="size-3.5 shrink-0 text-muted-foreground transition-colors group-data-[state=active]:text-primary sm:size-4"
                   />
                   <span>
                     Email
@@ -582,14 +579,11 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                     </span>
                   </span>
                 </TabsTrigger>
-                <TabsTrigger
-                  value="mobile"
-                  className="group h-full min-w-0 gap-1.5 rounded-[9px] px-2 text-[13.5px] font-semibold whitespace-nowrap text-[#475569] transition-[background-color,color,box-shadow] duration-150 data-[state=active]:border data-[state=active]:border-[#e2e8f0] data-[state=active]:bg-white data-[state=active]:font-bold data-[state=active]:text-[#0f172a] data-[state=active]:shadow-[0_2px_4px_rgba(15,23,42,0.06)] sm:gap-2 sm:rounded-[10px] sm:px-3 sm:text-[15px] dark:text-[#a8b8cc] dark:data-[state=active]:border-[#243247] dark:data-[state=active]:bg-[#121b29] dark:data-[state=active]:text-[#f1f5f9]"
-                >
+                <TabsTrigger value="mobile" className={AUTH_TAB_TRIGGER_CLASS}>
                   <Smartphone
                     aria-hidden="true"
                     strokeWidth={1.8}
-                    className="size-3.5 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] sm:size-4 dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                    className="size-3.5 shrink-0 text-muted-foreground transition-colors group-data-[state=active]:text-primary sm:size-4"
                   />
                   <span>Mobile OTP</span>
                 </TabsTrigger>
@@ -598,11 +592,11 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
 
             <TabsContent value="mobile" className="mt-0">
               {!smsEnabled ? (
-                <div className="flex flex-col gap-3 rounded-[14px] border border-[#e2e8f0] bg-[#f8fafc] p-5 text-center dark:border-[#243247] dark:bg-[#0d1520]">
-                  <p className="text-[15.5px] font-bold text-[#0f172a] dark:text-[#f1f5f9]">
+                <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-muted/40 p-5 text-center">
+                  <p className="text-[15.5px] font-bold text-foreground">
                     Mobile SMS OTP is currently unavailable
                   </p>
-                  <p className="text-[14px] font-medium text-[#475569] dark:text-[#a8b8cc]">
+                  <p className="text-sm font-medium text-muted-foreground">
                     Please sign in with your Email &amp; Password to access your
                     account immediately.
                   </p>
@@ -610,7 +604,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                     type="button"
                     size="sm"
                     onClick={() => setActiveTab("password")}
-                    className="mx-auto h-10 rounded-[10px] bg-[#006fbc] px-4 font-bold text-white hover:bg-[#005fa3] dark:bg-[#3da3ee] dark:text-[#061124]"
+                    className="mx-auto h-10 rounded-[10px] px-4 font-bold"
                   >
                     Use Email &amp; Password
                   </Button>
@@ -619,9 +613,9 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                 <form
                   onSubmit={phoneForm.handleSubmit(onRequestOtp)}
                   noValidate
-                  className="flex flex-col gap-[19px]"
+                  className="flex flex-col gap-5"
                 >
-                  <FieldGroup className="gap-[19px]">
+                  <FieldGroup className="gap-5">
                     <Field
                       data-invalid={
                         Boolean(phoneForm.formState.errors.phone) || undefined
@@ -630,7 +624,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                         phoneForm.formState.isSubmitting || undefined
                       }
                     >
-                      <FieldLabel htmlFor="phone" className={LOGIN_LABEL_CLASS}>
+                      <FieldLabel htmlFor="phone" className={AUTH_LABEL_CLASS}>
                         Mobile number
                       </FieldLabel>
                       <PhoneInput
@@ -640,7 +634,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                         value={rawPhone}
                         disabled={phoneForm.formState.isSubmitting}
                         aria-invalid={Boolean(phoneForm.formState.errors.phone)}
-                        className="h-[52px] rounded-[13px] border-[#cbd5e1] bg-white focus-within:border-[#006fbc] focus-within:ring-[3px] focus-within:ring-[#006fbc]/11 sm:h-[56px] dark:border-[#33445c] dark:bg-[#0d1520] dark:focus-within:border-[#3da3ee] dark:focus-within:ring-[#3da3ee]/16"
+                        className={AUTH_PHONE_INPUT_CLASS}
                         onValueChange={(raw, normalized) => {
                           setRawPhone(raw)
                           phoneForm.setValue(
@@ -660,7 +654,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                   <Button
                     type="submit"
                     size="lg"
-                    className={LOGIN_BUTTON_CLASS}
+                    className={AUTH_BUTTON_CLASS}
                     disabled={phoneForm.formState.isSubmitting}
                   >
                     {phoneForm.formState.isSubmitting && (
@@ -677,12 +671,12 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                   noValidate
                   className="flex flex-col gap-5"
                 >
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#c9e1fa] bg-[#e3f1ff] px-3.5 py-3 text-[14px] dark:border-[#27466e] dark:bg-[#163052]">
-                    <span className="inline-flex min-w-0 items-center gap-2 font-bold text-[#0f172a] dark:text-[#f1f5f9]">
+                  <div className={cn(AUTH_INFO_BANNER_CLASS, "justify-between")}>
+                    <span className="inline-flex min-w-0 items-center gap-2 font-bold text-foreground">
                       <Smartphone
                         aria-hidden="true"
                         strokeWidth={1.9}
-                        className="size-4 shrink-0 text-[#006fbc] dark:text-[#3da3ee]"
+                        className="size-4 shrink-0 text-primary"
                       />
                       <span className="truncate">
                         Sent to {maskedPhone || verifiedPhone}
@@ -698,14 +692,14 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                         setDevOtp("")
                         setResendCooldownSec(0)
                       }}
-                      className="h-auto shrink-0 p-0 text-[13.5px] font-extrabold text-[#0067b2] dark:text-[#7dc1ff]"
+                      className="h-auto shrink-0 p-0 text-[13.5px] font-extrabold text-accent-text"
                     >
                       Change
                     </Button>
                   </div>
 
                   {devOtp && (
-                    <Alert className="flex flex-wrap items-center justify-between gap-2 bg-[#e3f1ff] py-2.5 text-sm dark:bg-[#163052]">
+                    <Alert className="flex flex-wrap items-center justify-between gap-2 border-primary/20 bg-accent py-2.5 text-sm text-foreground">
                       <span>
                         Dev OTP:{" "}
                         <strong className="font-mono font-semibold">
@@ -721,7 +715,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                             shouldValidate: true,
                           })
                         }
-                        className="h-auto p-0 text-xs font-bold text-[#0067b2] dark:text-[#7dc1ff]"
+                        className="h-auto p-0 text-xs font-bold text-accent-text"
                       >
                         Fill OTP
                       </Button>
@@ -737,7 +731,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                       data-disabled={otpForm.formState.isSubmitting || undefined}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-0.5">
-                        <FieldLabel htmlFor="otp" className={LOGIN_LABEL_CLASS}>
+                        <FieldLabel htmlFor="otp" className={AUTH_LABEL_CLASS}>
                           6-digit verification code
                         </FieldLabel>
                         <Button
@@ -746,12 +740,15 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                           size="sm"
                           onClick={handleResendOtp}
                           disabled={resendingOtp || resendCooldownSec > 0}
-                          className="h-auto gap-1.5 p-0 text-[12.5px] font-bold text-[#64748b] hover:text-[#0067b2] dark:text-[#8899ae] dark:hover:text-[#7dc1ff]"
+                          className="h-auto gap-1.5 p-0 text-[12.5px] font-bold text-muted-foreground hover:text-accent-text"
                         >
                           <RefreshCw
                             aria-hidden="true"
                             strokeWidth={1.9}
-                            className={`size-3.5 ${resendingOtp ? "animate-spin" : ""}`}
+                            className={cn(
+                              "size-3.5",
+                              resendingOtp && "animate-spin"
+                            )}
                           />
                           {resendingOtp
                             ? "Sending..."
@@ -775,19 +772,19 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                             containerClassName="w-full"
                             aria-label="6-digit verification code"
                           >
-                            <InputOTPGroup className="grid w-full grid-cols-6 gap-1.5 sm:gap-2.5">
+                            <InputOTPGroup className={AUTH_OTP_GROUP_CLASS}>
                               {[0, 1, 2, 3, 4, 5].map((index) => (
                                 <InputOTPSlot
                                   key={index}
                                   index={index}
-                                  className="h-12 w-full rounded-[10px] border border-[#cbd5e1] bg-white text-lg font-extrabold text-[#0f172a] transition-[border-color,background-color,box-shadow] duration-150 first:rounded-l-[10px] first:border-l last:rounded-r-[10px] data-[filled=true]:border-[#8ac1f7] data-[filled=true]:bg-[#e3f1ff] data-[active=true]:z-10 data-[active=true]:border-[1.75px] data-[active=true]:border-[#006fbc] data-[active=true]:bg-white data-[active=true]:ring-[3px] data-[active=true]:ring-[#006fbc]/12 min-[400px]:h-13 min-[400px]:rounded-xl min-[400px]:text-xl min-[400px]:first:rounded-l-xl min-[400px]:last:rounded-r-xl sm:h-15 sm:text-2xl dark:border-[#33445c] dark:bg-[#0d1520] dark:text-[#f1f5f9] dark:data-[filled=true]:border-[#3da3ee]/50 dark:data-[filled=true]:bg-[#163052] dark:data-[active=true]:border-[#3da3ee] dark:data-[active=true]:bg-[#0d1520] dark:data-[active=true]:ring-[#3da3ee]/16"
+                                  className={AUTH_OTP_SLOT_CLASS}
                                 />
                               ))}
                             </InputOTPGroup>
                           </InputOTP>
                         )}
                       />
-                      <p className="pl-0.5 text-[12.5px] leading-snug font-semibold text-[#64748b] dark:text-[#8899ae]">
+                      <p className="pl-0.5 text-[12.5px] leading-snug font-semibold text-muted-foreground">
                         Tip: Paste the full 6-digit code directly from SMS
                       </p>
                       <FieldError
@@ -800,7 +797,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                   <Button
                     type="submit"
                     size="lg"
-                    className={LOGIN_BUTTON_CLASS}
+                    className={AUTH_BUTTON_CLASS}
                     disabled={otpForm.formState.isSubmitting}
                   >
                     {otpForm.formState.isSubmitting && (
@@ -811,24 +808,26 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                       : "Verify & Sign In"}
                   </Button>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="sm"
                     onClick={() => {
                       setActiveTab("password")
                       setOtpStep("phone")
                       setServerError("")
                     }}
-                    className="mx-auto inline-flex items-center justify-center gap-2 text-[14px] font-bold text-[#0067b2] underline-offset-4 hover:underline dark:text-[#7dc1ff]"
+                    className="mx-auto h-auto gap-2 p-0 text-sm font-bold text-accent-text"
                   >
                     <Mail
                       aria-hidden="true"
                       strokeWidth={1.9}
-                      className="size-4 shrink-0"
+                      data-icon="inline-start"
                     />
                     <span>Use Email &amp; Password instead</span>
-                  </button>
+                  </Button>
 
-                  <p className="inline-flex items-center justify-center gap-1.5 pb-1 text-[13px] font-semibold text-[#64748b] sm:pb-3 dark:text-[#8899ae]">
+                  <p className="inline-flex items-center justify-center gap-1.5 pb-1 text-[13px] font-semibold text-muted-foreground sm:pb-3">
                     <ShieldCheck
                       aria-hidden="true"
                       strokeWidth={1.8}
@@ -844,9 +843,9 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
               <form
                 onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
                 noValidate
-                className="flex flex-col gap-[19px]"
+                className="flex flex-col gap-5"
               >
-                <FieldGroup className="gap-[19px]">
+                <FieldGroup className="gap-5">
                   <Field
                     className="gap-2"
                     data-invalid={
@@ -856,28 +855,21 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                       passwordForm.formState.isSubmitting || undefined
                     }
                   >
-                    <FieldLabel htmlFor="email" className={LOGIN_LABEL_CLASS}>
+                    <FieldLabel htmlFor="email" className={AUTH_LABEL_CLASS}>
                       Email Address
                     </FieldLabel>
-                    <div className="group/email relative">
-                      <Mail
-                        aria-hidden="true"
-                        strokeWidth={1.8}
-                        className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-[#94a3b8] transition-colors group-focus-within/email:text-[#006fbc] dark:text-[#64748b] dark:group-focus-within/email:text-[#3da3ee]"
-                      />
-                      <input
-                        id="email"
-                        type="email"
-                        placeholder="student@vittimul.com"
-                        autoComplete="email"
-                        disabled={passwordForm.formState.isSubmitting}
-                        aria-invalid={Boolean(
-                          passwordForm.formState.errors.email
-                        )}
-                        className={LOGIN_INPUT_WITH_ICON_CLASS}
-                        {...passwordForm.register("email")}
-                      />
-                    </div>
+                    <AuthInlineInput
+                      id="email"
+                      type="email"
+                      placeholder="student@vittimul.com"
+                      autoComplete="email"
+                      icon={<Mail />}
+                      disabled={passwordForm.formState.isSubmitting}
+                      aria-invalid={Boolean(
+                        passwordForm.formState.errors.email
+                      )}
+                      {...passwordForm.register("email")}
+                    />
                     <FieldError
                       errors={[passwordForm.formState.errors.email]}
                       className="pl-0.5"
@@ -897,59 +889,35 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                     <div className="flex items-center justify-between px-0.5">
                       <FieldLabel
                         htmlFor="password"
-                        className={LOGIN_LABEL_CLASS}
+                        className={AUTH_LABEL_CLASS}
                       >
                         Password
                       </FieldLabel>
                       <Link
                         href="/forgot-password"
-                        className="text-[14px] leading-[1.25] font-bold text-[#0067b2] underline-offset-4 hover:underline sm:text-[14.5px] dark:text-[#7dc1ff]"
+                        className="text-sm leading-tight font-bold text-accent-text underline-offset-4 hover:underline sm:text-[14.5px]"
                       >
                         Forgot password?
                       </Link>
                     </div>
-                    <div className="group/pw relative">
-                      <Lock
-                        aria-hidden="true"
-                        strokeWidth={1.75}
-                        className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-[#94a3b8] transition-colors group-focus-within/pw:text-[#006fbc] dark:text-[#64748b] dark:group-focus-within/pw:text-[#3da3ee]"
-                      />
-                      <input
-                        id="password"
-                        type={showPassword ? "text" : "password"}
-                        placeholder="Enter your password"
-                        autoComplete="current-password"
-                        disabled={passwordForm.formState.isSubmitting}
-                        aria-invalid={Boolean(
-                          passwordForm.formState.errors.password
-                        )}
-                        className={LOGIN_PASSWORD_INPUT_CLASS}
-                        {...passwordForm.register("password")}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        aria-label={
-                          showPassword ? "Hide password" : "Show password"
-                        }
-                        className="absolute top-1/2 right-2 inline-flex min-h-9 -translate-y-1/2 items-center gap-1.5 rounded-[8px] bg-[#eef2f6] px-[11px] py-[7px] text-[13.5px] leading-[1.15] font-bold text-[#475569] transition-colors duration-150 hover:bg-[#e3f1ff] hover:text-[#0067b2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] sm:right-2.5 sm:min-h-0 dark:bg-[#1a2536] dark:text-[#a8b8cc] dark:hover:bg-[#163052] dark:hover:text-[#7dc1ff]"
-                      >
-                        {showPassword ? (
-                          <EyeOff
-                            aria-hidden="true"
-                            strokeWidth={1.8}
-                            className="size-[15px] shrink-0"
-                          />
-                        ) : (
-                          <Eye
-                            aria-hidden="true"
-                            strokeWidth={1.8}
-                            className="size-[15px] shrink-0"
-                          />
-                        )}
-                        <span>{showPassword ? "Hide" : "Show"}</span>
-                      </button>
-                    </div>
+                    <AuthInlineInput
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      icon={<Lock />}
+                      endAdornment={
+                        <AuthShowHidePill
+                          visible={showPassword}
+                          onToggle={() => setShowPassword((prev) => !prev)}
+                        />
+                      }
+                      disabled={passwordForm.formState.isSubmitting}
+                      aria-invalid={Boolean(
+                        passwordForm.formState.errors.password
+                      )}
+                      {...passwordForm.register("password")}
+                    />
                     <FieldError
                       errors={[passwordForm.formState.errors.password]}
                       className="pl-0.5"
@@ -960,7 +928,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                 <Button
                   type="submit"
                   size="lg"
-                  className={LOGIN_BUTTON_CLASS}
+                  className={AUTH_BUTTON_CLASS}
                   disabled={passwordForm.formState.isSubmitting}
                 >
                   {passwordForm.formState.isSubmitting && (
@@ -978,21 +946,18 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
 
       {otpStep !== "onboarding" && !isMobileOtpVerify && (
         <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent px-0 pt-0 pb-6 text-center sm:gap-6 sm:pb-10">
-          <p className="inline-flex items-center justify-center gap-[7px] text-[12.5px] leading-[1.25] font-semibold text-[#64748b] sm:text-[13px] dark:text-[#8899ae]">
+          <p className="inline-flex items-center justify-center gap-2 text-[12.5px] leading-tight font-semibold text-muted-foreground sm:text-[13px]">
             <ShieldCheck
               aria-hidden="true"
               strokeWidth={1.85}
-              className="size-[15px] shrink-0 text-[#047857] dark:text-[#34d399]"
+              className="size-[15px] shrink-0 text-success"
             />
             <span>Protected with encrypted session and lockout security</span>
           </p>
-          <div aria-hidden="true" className="h-px w-full bg-[#e2e8f0] dark:bg-[#243247]" />
-          <p className="text-[15px] leading-[1.25] font-semibold text-[#475569] sm:text-[15.5px] dark:text-[#a8b8cc]">
+          <Separator />
+          <p className="text-[15px] leading-tight font-semibold text-muted-foreground sm:text-[15.5px]">
             New to Vittimul?{" "}
-            <Link
-              href="/register"
-              className="font-extrabold text-[#0067b2] underline-offset-4 hover:underline dark:text-[#7dc1ff]"
-            >
+            <Link href="/register" className={AUTH_FOOTER_LINK_CLASS}>
               Create an account
             </Link>
           </p>

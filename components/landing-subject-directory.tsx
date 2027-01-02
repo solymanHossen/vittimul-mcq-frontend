@@ -4,6 +4,14 @@ import {
   CARD_SURFACE_CLASS,
   CARD_INTERACTIVE_CLASS,
 } from "@/components/ui/card-styles"
+import { Button } from "@/components/ui/button"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 import Link from "next/link"
@@ -197,47 +205,53 @@ export function LandingSubjectDirectory() {
         <p className="text-base font-medium text-foreground/65">
           যে বিষয়ে আরও চর্চা দরকার, সেখান থেকেই শুরু করুন।
         </p>
-        <div className="flex min-h-12 items-center gap-2 rounded-xl border border-foreground/20 bg-card px-4 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40 sm:w-72">
-          <Search
-            aria-hidden="true"
-            className="size-4 shrink-0 text-muted-foreground"
-          />
-          <label htmlFor="subject-search" className="sr-only">
+        <div className="sm:w-72">
+          <Label htmlFor="subject-search" className="sr-only">
             বিষয় খুঁজুন
-          </label>
-          <input
-            id="subject-search"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="বিষয় খুঁজুন…"
-            className="min-w-0 flex-1 bg-transparent py-3 text-base text-foreground outline-none placeholder:text-muted-foreground"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch("")}
-              aria-label="খোঁজা মুছুন"
-              className="flex size-9 items-center justify-center rounded-lg hover:bg-accent"
-            >
-              <X aria-hidden="true" className="size-4" />
-            </button>
-          )}
+          </Label>
+          <InputGroup className="h-12 rounded-xl border-foreground/20 bg-card px-1">
+            <InputGroupAddon align="inline-start" className="pl-3">
+              <Search aria-hidden="true" className="size-4 text-muted-foreground" />
+            </InputGroupAddon>
+            <InputGroupInput
+              id="subject-search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="বিষয় খুঁজুন…"
+              className="h-full text-base"
+            />
+            {search && (
+              <InputGroupAddon align="inline-end" className="pr-1">
+                <InputGroupButton
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  onClick={() => setSearch("")}
+                  aria-label="খোঁজা মুছুন"
+                >
+                  <X aria-hidden="true" />
+                </InputGroupButton>
+              </InputGroupAddon>
+            )}
+          </InputGroup>
         </div>
       </div>
       <p className="sr-only" role="status">
         {subjects.length}টি বিষয় পাওয়া গেছে
       </p>
       {subjects.length === 0 && (
-        <div className="rounded-2xl bg-card p-6 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl bg-card p-6 text-center">
           <p className="text-lg font-bold">এই নামে কোনো বিষয় পাওয়া যায়নি</p>
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="lg"
             onClick={() => setSearch("")}
-            className="mt-3 min-h-11 rounded-xl bg-accent px-5 font-bold text-foreground"
+            className="min-h-11 rounded-xl px-5 font-bold"
           >
             সব বিষয় দেখুন
-          </button>
+          </Button>
         </div>
       )}
       <nav

@@ -23,7 +23,7 @@ export function PageHeader({
   return (
     <header data-slot="page-header" className={cn("flex min-w-0 flex-col gap-3", className)}>
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-start gap-3 md:items-center">
           {icon && (
             <span
               aria-hidden="true"
@@ -34,13 +34,13 @@ export function PageHeader({
           )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="min-w-0 truncate font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-[26px]">
+              <h1 className="min-w-0 font-display text-[22px] leading-snug font-extrabold tracking-tight wrap-anywhere text-foreground md:truncate md:text-[26px] md:leading-tight">
                 {title}
               </h1>
               {badge}
             </div>
             {subtitle && (
-              <p className="mt-0.5 truncate text-[13px] font-semibold text-muted-foreground sm:text-sm">
+              <p className="mt-0.5 text-[13px] leading-relaxed font-semibold text-muted-foreground md:truncate md:text-sm">
                 {subtitle}
               </p>
             )}

@@ -1,7 +1,15 @@
+"use client"
+
 import * as React from "react"
+import { Progress as ProgressPrimitive } from "radix-ui"
+
 import { cn } from "@/lib/utils"
 
-interface ProgressProps extends React.HTMLAttributes<HTMLDivElement> {
+interface ProgressProps
+  extends Omit<
+    React.ComponentProps<typeof ProgressPrimitive.Root>,
+    "value" | "max"
+  > {
   value: number
   max?: number
   indicatorClassName?: string
@@ -21,25 +29,25 @@ export function Progress({
   const pct = Math.round((clamped / safeMax) * 100)
 
   return (
-    <div
-      role="progressbar"
+    <ProgressPrimitive.Root
+      data-slot="progress"
       aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={safeMax}
-      aria-valuenow={clamped}
+      value={clamped}
+      max={safeMax}
       className={cn(
-        "h-2 w-full overflow-hidden rounded-full bg-muted/90",
+        "relative h-2 w-full overflow-hidden rounded-full bg-muted/90",
         className
       )}
       {...props}
     >
-      <div
+      <ProgressPrimitive.Indicator
+        data-slot="progress-indicator"
         className={cn(
-          "h-full rounded-full bg-primary transition-all duration-300 ease-out",
+          "h-full w-full flex-1 rounded-full bg-primary transition-transform duration-300 ease-out",
           indicatorClassName
         )}
-        style={{ width: `${pct}%` }}
+        style={{ transform: `translateX(-${100 - pct}%)` }}
       />
-    </div>
+    </ProgressPrimitive.Root>
   )
 }

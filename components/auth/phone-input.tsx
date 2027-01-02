@@ -2,7 +2,19 @@
 
 import * as React from "react"
 import { COUNTRY_DIAL_CODES, normalizePhoneNumber } from "@/lib/phone"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 
 interface PhoneInputProps
@@ -17,7 +29,7 @@ interface PhoneInputProps
 }
 
 /**
- * Accessible international/BD mobile number input with native country-code selector,
+ * Accessible international/BD mobile number input using shadcn Select + InputGroup,
  * Bengali numeral normalization support, and semantic shadcn tokens.
  */
 export function PhoneInput({
@@ -38,11 +50,11 @@ export function PhoneInput({
   return (
     <InputGroup
       className={cn(
-        "h-13 rounded-xl border border-input bg-background px-2 shadow-none transition-colors duration-200 focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/20 hover:border-primary/45 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-3 has-[[data-slot][aria-invalid=true]]:ring-destructive/15 sm:h-14",
+        "h-13 rounded-xl border border-input bg-surface-elevated px-2 shadow-none transition-colors duration-200 hover:border-primary/45 focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/20 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-3 has-[[data-slot][aria-invalid=true]]:ring-destructive/15 sm:h-14",
         className
       )}
     >
-      <InputGroupAddon align="inline-start" className="gap-1.5 pl-1.5">
+      <InputGroupAddon align="inline-start" className="gap-1.5 pl-1">
         {dialCode === "+880" && (
           <span
             aria-hidden="true"
@@ -51,27 +63,35 @@ export function PhoneInput({
             <span className="size-2 rounded-full bg-brand-flag-red" />
           </span>
         )}
-        <select
-          aria-label="Country dial code"
+        <Select
           value={dialCode}
           disabled={disabled}
-          onChange={(e) => {
-            const nextDial = e.target.value
+          onValueChange={(nextDial) => {
             onDialCodeChange(nextDial)
             onValueChange(value, normalizePhoneNumber(value, nextDial))
           }}
-          className="h-10 cursor-pointer rounded-md bg-transparent pr-1 text-base font-bold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:text-sm"
         >
-          {COUNTRY_DIAL_CODES.map((country) => (
-            <option
-              key={`${country.code}-${country.dialCode}`}
-              value={country.dialCode}
-              className="bg-popover text-popover-foreground"
-            >
-              {country.code} {country.dialCode}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            aria-label="Country dial code"
+            className="h-9 w-auto gap-1 border-0 bg-transparent px-1.5 text-sm font-bold text-foreground shadow-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <SelectValue>
+              {activeCountry.code} {activeCountry.dialCode}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent align="start">
+            <SelectGroup>
+              {COUNTRY_DIAL_CODES.map((country) => (
+                <SelectItem
+                  key={`${country.code}-${country.dialCode}`}
+                  value={country.dialCode}
+                >
+                  {country.code} {country.dialCode}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
         <span aria-hidden="true" className="h-6 w-px bg-border" />
       </InputGroupAddon>
       <InputGroupInput

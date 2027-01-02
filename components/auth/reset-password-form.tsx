@@ -13,7 +13,6 @@ import {
   AUTH_BUTTON_CLASS,
   AUTH_CARD_CLASS,
   AUTH_DESCRIPTION_CLASS,
-  AUTH_DIVIDER_CLASS,
   AUTH_FOOTER_LINK_CLASS,
   AUTH_ICON_BADGE_CLASS,
   AUTH_LABEL_CLASS,
@@ -24,6 +23,7 @@ import {
   PasswordStrengthMeter,
 } from "@/components/auth/auth-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Separator } from "@/components/ui/separator"
 import {
   Card,
   CardContent,
@@ -95,8 +95,8 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           <Button asChild size="lg" className={AUTH_BUTTON_CLASS}>
             <Link href="/forgot-password">Request a new link</Link>
           </Button>
-          <div aria-hidden="true" className={AUTH_DIVIDER_CLASS} />
-          <p className="text-center text-[15px] leading-[1.25] font-semibold text-[#475569] sm:text-[15.5px] dark:text-[#a8b8cc]">
+          <Separator />
+          <p className="text-center text-[15px] leading-[1.25] font-semibold text-muted-foreground sm:text-[15.5px]">
             Remembered your password?{" "}
             <Link href="/login" className={AUTH_FOOTER_LINK_CLASS}>
               Sign in
@@ -229,9 +229,9 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             {isSubmitting ? "Updating password..." : "Save New Password"}
           </Button>
 
-          <div aria-hidden="true" className={AUTH_DIVIDER_CLASS} />
+          <Separator />
 
-          <p className="text-center text-[15px] leading-[1.25] font-semibold text-[#475569] sm:text-[15.5px] dark:text-[#a8b8cc]">
+          <p className="text-center text-[15px] leading-[1.25] font-semibold text-muted-foreground sm:text-[15.5px]">
             Link expired?{" "}
             <Link href="/forgot-password" className={AUTH_FOOTER_LINK_CLASS}>
               Request a new link

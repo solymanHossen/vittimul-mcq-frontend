@@ -954,8 +954,8 @@ export function ArchiveExplorerClient({
       ) : (
         <>
           <div className={cn(CARD_SURFACE_CLASS, "overflow-hidden")}>
-            <Table className="student-archive-table">
-              <TableHeader>
+            <Table className="block md:table">
+              <TableHeader className="sr-only md:not-sr-only md:table-header-group">
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="min-w-[260px] pl-6">
                     Exam Paper
@@ -967,7 +967,7 @@ export function ArchiveExplorerClient({
                   <TableHead className="pr-6 text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="block md:table-row-group">
                 {displayedItems.map((item) => {
                   const hasInProgress = Boolean(
                     item.userState.inProgressAttemptId
@@ -999,12 +999,15 @@ export function ArchiveExplorerClient({
                       : (EXAM_TYPE_LABELS[item.type] ?? item.type)
 
                   return (
-                    <TableRow key={item.id}>
-                      <TableCell data-label="Exam paper" className="min-w-[260px] py-4 pl-6 whitespace-normal">
+                    <TableRow
+                      key={item.id}
+                      className="grid grid-cols-2 gap-3 p-4 md:table-row md:p-0"
+                    >
+                      <TableCell className="col-span-2 flex min-w-0 flex-col items-start gap-1 p-0 whitespace-normal md:table-cell md:min-w-[260px] md:px-4 md:py-4 md:pl-6">
                         <div className="flex flex-col gap-1">
                           <Link
                             href={`/exams/${item.id}`}
-                            className="font-display text-sm leading-snug font-extrabold text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="font-display text-base leading-snug font-extrabold text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-sm"
                           >
                             {item.title}
                           </Link>
@@ -1046,17 +1049,26 @@ export function ArchiveExplorerClient({
                         </div>
                       </TableCell>
 
-                      <TableCell data-label="Category" className="py-4">
+                      <TableCell className="flex min-w-0 flex-col items-start gap-1 p-0 whitespace-normal md:table-cell md:px-4 md:py-4 md:whitespace-nowrap">
+                        <span className="text-xs font-semibold text-muted-foreground md:hidden">
+                          Category
+                        </span>
                         <CategoryBadge brandColor={item.categoryColor}>
                           {item.categoryName}
                         </CategoryBadge>
                       </TableCell>
 
-                      <TableCell data-label="Questions" className="py-4 text-sm font-semibold text-foreground tabular-nums">
+                      <TableCell className="flex min-w-0 flex-col items-start gap-1 p-0 text-sm font-semibold whitespace-normal text-foreground tabular-nums md:table-cell md:px-4 md:py-4 md:whitespace-nowrap">
+                        <span className="text-xs font-semibold text-muted-foreground md:hidden">
+                          Questions
+                        </span>
                         {item.questionCount} Qs
                       </TableCell>
 
-                      <TableCell data-label="Your score" className="py-4 tabular-nums">
+                      <TableCell className="flex min-w-0 flex-col items-start gap-1 p-0 whitespace-normal tabular-nums md:table-cell md:px-4 md:py-4 md:whitespace-nowrap">
+                        <span className="text-xs font-semibold text-muted-foreground md:hidden">
+                          Your score
+                        </span>
                         {item.userState.bestScoreCenti !== null ? (
                           <div className="flex flex-col gap-1.5">
                             <span className="text-sm font-extrabold text-foreground">
@@ -1097,7 +1109,10 @@ export function ArchiveExplorerClient({
                         )}
                       </TableCell>
 
-                      <TableCell data-label="Status" className="py-4">
+                      <TableCell className="flex min-w-0 flex-col items-start gap-1 p-0 whitespace-normal md:table-cell md:px-4 md:py-4 md:whitespace-nowrap">
+                        <span className="text-xs font-semibold text-muted-foreground md:hidden">
+                          Status
+                        </span>
                         {hasInProgress ? (
                           <Badge variant="accent">In Progress</Badge>
                         ) : item.userState.attempted ? (
@@ -1114,8 +1129,8 @@ export function ArchiveExplorerClient({
                         )}
                       </TableCell>
 
-                      <TableCell data-label="Actions" className="py-4 pr-6 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                      <TableCell className="col-span-2 flex min-w-0 flex-col items-start gap-1 p-0 whitespace-normal md:table-cell md:px-4 md:py-4 md:pr-6 md:text-right md:whitespace-nowrap">
+                        <div className="flex w-full flex-wrap items-center justify-start gap-2 md:w-auto md:flex-nowrap md:justify-end">
                           <SaveToPreparationButton
                             item={{ kind: "EXAM", examId: item.id }}
                             title={item.title}

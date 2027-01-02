@@ -54,6 +54,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
+import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Tooltip,
@@ -557,7 +558,38 @@ export function ExamsCatalogClient({
 
           {/* Exam Cards Grid */}
           {examsQuery.isPending ? (
-            <div role="status" aria-label="Loading exams" className="h-52 animate-pulse rounded-2xl bg-muted" />
+            <div
+              role="status"
+              aria-label="Loading exams"
+              className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3.5"
+            >
+              {[1, 2, 3, 4].map((id) => (
+                <div
+                  key={id}
+                  className="flex flex-col gap-3.5 rounded-2xl border border-border bg-card p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <Skeleton className="h-6 w-24 rounded-md" />
+                    <Skeleton className="h-6 w-14 rounded-md" />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Skeleton className="h-5 w-4/5 rounded-md" />
+                    <Skeleton className="h-4 w-3/5 rounded-md" />
+                  </div>
+                  <div className="mt-auto flex flex-col gap-3 border-t border-border/75 pt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Skeleton className="h-4 w-16 rounded-md" />
+                      <Skeleton className="h-4 w-14 rounded-md" />
+                      <Skeleton className="h-4 w-20 rounded-md" />
+                    </div>
+                    <div className="flex gap-2">
+                      <Skeleton className="h-10 w-32 rounded-xl" />
+                      <Skeleton className="h-10 flex-1 rounded-xl" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : exams.length === 0 ? (
             <EmptyState
               icon={

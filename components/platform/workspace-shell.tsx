@@ -1,7 +1,5 @@
 "use client"
 
-import "./student-mobile.css"
-
 import * as React from "react"
 import { useEffect, useState } from "react"
 import Link from "next/link"
@@ -1032,7 +1030,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
         />
 
         <SidebarInset data-student-workspace={!isAdminPage ? "true" : undefined} className="min-w-0 bg-background">
-          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2.5 border-b border-border/80 bg-surface-elevated px-3.5 transition-colors sm:px-6 lg:px-7">
+          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-1 border-b border-border/80 bg-surface-elevated px-2 transition-colors md:gap-2.5 md:px-6 lg:px-7">
             <div className="flex min-w-0 items-center gap-2">
               <SidebarTrigger
                 className="-ml-1 size-9 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -1043,7 +1041,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   type="button"
                   aria-label="Smart Search (Ctrl+K)"
                   onClick={() => setSearchOpen(true)}
-                  className="inline-flex h-10 items-center gap-2.5 rounded-full bg-muted/85 px-3.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:w-72 lg:w-[340px]"
+                  className="hidden h-10 items-center gap-2.5 rounded-full bg-muted/85 px-3.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:inline-flex md:w-72 lg:w-[340px]"
                 >
                   <Search className="size-4 shrink-0" aria-hidden="true" />
                   <span className="hidden flex-1 truncate text-left md:inline">
@@ -1103,7 +1101,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                       variant="ghost"
                       size="sm"
                       aria-label="Select exam category"
-                      className="h-10 gap-2 rounded-full bg-muted/85 pr-3.5 pl-2 text-[13px] font-bold text-foreground transition-colors hover:bg-muted"
+                      className="h-10 max-w-28 gap-1 rounded-full bg-muted/85 px-2 text-[13px] font-bold text-foreground transition-colors hover:bg-muted md:max-w-none md:gap-2 md:pr-3.5 md:pl-2"
                     >
                       <span
                         aria-hidden="true"
@@ -1498,7 +1496,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           <div
             id="main-content"
             tabIndex={-1}
-            className="workspace-content flex w-full min-w-0 flex-1 flex-col gap-4 px-3.5 py-4 pb-22 outline-none sm:px-6 sm:py-5 md:pb-6 lg:px-7"
+            className="flex w-full min-w-0 flex-1 flex-col gap-4 p-3 pb-[calc(4rem+env(safe-area-inset-bottom,0px)+1.5rem)] outline-none md:px-6 md:py-5 md:pb-6 lg:px-7"
           >
             <PreparationSavedProvider enabled={!isAdminPage}>
               {children}
@@ -1510,7 +1508,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             <nav
               aria-label="Mobile quick navigation"
               data-slot="student-bottom-nav"
-              className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-border bg-surface-elevated/95 px-2 backdrop-blur-md md:hidden"
+              className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(4rem+env(safe-area-inset-bottom,0px))] items-center justify-around border-t border-border bg-surface-elevated/95 px-[max(0.25rem,env(safe-area-inset-left,0px))] pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md md:hidden"
             >
               {(
                 [
@@ -1552,7 +1550,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     href={tab.href}
                     aria-current={tab.active ? "page" : undefined}
                     className={cn(
-                      "flex min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-bold transition-colors",
+                      "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-bold transition-colors",
                       tab.active
                         ? "text-accent-text font-extrabold"
                         : "text-muted-foreground hover:text-foreground"
@@ -1566,7 +1564,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                className="flex min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-bold text-muted-foreground transition-colors hover:text-foreground"
+                className="flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-bold text-muted-foreground transition-colors hover:text-foreground"
               >
                 <Search className="size-5" aria-hidden="true" />
                 <span>Search</span>

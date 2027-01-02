@@ -774,7 +774,7 @@ export function DashboardHubClient() {
               aria-label={tile.label}
               className={cn(
                 CARD_SURFACE_CLASS,
-                "group flex min-w-0 items-center gap-3.5 rounded-[18px] px-4 py-3.5 transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-md sm:px-4.5 sm:py-4"
+                "group flex min-w-0 flex-col items-start gap-2.5 rounded-[18px] p-3 transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-md md:flex-row md:items-center md:gap-3.5 md:px-4.5 md:py-4"
               )}
             >
               <span
@@ -787,7 +787,7 @@ export function DashboardHubClient() {
                 <Icon className="size-[19px]" strokeWidth={1.85} aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-bold text-muted-foreground">
+                <p className="text-xs font-bold wrap-anywhere text-muted-foreground md:truncate">
                   {tile.shortLabel}
                 </p>
                 <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
