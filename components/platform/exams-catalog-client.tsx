@@ -10,6 +10,7 @@ import { queryKeys } from "@/lib/query-client"
 import { useWorkspaceStore } from "@/stores/use-workspace-store"
 import { cn } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
@@ -30,10 +31,14 @@ import {
   FilterField,
   FilterPopover,
   FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import {
   Select,
   SelectContent,
@@ -42,6 +47,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Tooltip,
   TooltipContent,
@@ -62,9 +75,12 @@ import {
   PlayCircle,
   Radio,
   RotateCcw,
+  Search,
+  SlidersHorizontal,
   Target,
   Timer,
   Trophy,
+  X,
 } from "lucide-react"
 
 interface ExamsCatalogClientProps {
@@ -112,6 +128,7 @@ export function ExamsCatalogClient({
     setSelectedCode,
     getCategoryForExam,
   } = useWorkspaceCategory()
+  const isMobile = useIsMobile()
   const tab: ExamTab = section
   const [search, setSearch] = useState("")
   const [attemptStatus, setAttemptStatus] = useState<
@@ -185,16 +202,10 @@ export function ExamsCatalogClient({
   }
 
   const activeFacetCount = activeCategory ? 1 : 0
+  const mobileSecondaryFilterCount =
+    activeFacetCount + (debouncedSearch ? 1 : 0)
 
   const activeChips: ActiveFilterChip[] = []
-  if (effectiveAttemptStatus !== "ALL") {
-    activeChips.push({
-      key: "attemptStatus",
-      label:
-        effectiveAttemptStatus === "ATTEMPTED" ? "Attempted" : "Not Taken",
-      onClear: () => setAttemptStatus("ALL"),
-    })
-  }
   if (activeCategory) {
     activeChips.push({
       key: "category",
@@ -222,89 +233,307 @@ export function ExamsCatalogClient({
     typeof counts?.unattempted === "number"
       ? counts.attempted + counts.unattempted
       : undefined
+  const hasAnyFilterActive =
+    activeChips.length > 0 || effectiveAttemptStatus !== "ALL"
+
+  const attemptFilterOptions = [
+    { value: "ALL", label: "All", count: attemptTotalCount },
+    {
+      value: "UNATTEMPTED",
+      label: "Not Taken",
+      count: counts?.unattempted,
+    },
+    {
+      value: "ATTEMPTED",
+      label: "Attempted",
+      count: counts?.attempted,
+    },
+  ]
 
   return (
     <TooltipProvider>
-    <div className="flex w-full min-w-0 flex-col gap-5">
+    <div className="flex w-full min-w-0 flex-col gap-3 md:gap-5">
+      {/* Unified Responsive Filter Bar: Single Compact 44px Row on Phone, Full Bar on Desktop */}
+      {isCatalogTab && (
+        <section
+          aria-label="Filter live exams"
+          className="flex min-w-0 flex-col gap-2 md:gap-3"
+        >
+          <div className="flex items-center justify-between gap-2 md:flex-wrap md:gap-3 xl:flex-nowrap">
+            {showAttemptFilter ? (
+              <ToggleGroup
+                type="single"
+                value={effectiveAttemptStatus}
+                onValueChange={(next) => {
+                  if (
+                    next === "ALL" ||
+                    next === "UNATTEMPTED" ||
+                    next === "ATTEMPTED"
+                  ) {
+                    setAttemptStatus(next)
+                  }
+                }}
+                aria-label="Filter exams by attempt status"
+                className="flex h-11 min-w-0 flex-1 items-center gap-0.5 rounded-full border border-border/70 bg-muted/70 p-1 md:h-10 md:w-fit md:flex-none md:gap-1"
+              >
+                {attemptFilterOptions.map((option) => (
+                  <ToggleGroupItem
+                    key={option.value}
+                    value={option.value}
+                    size="sm"
+                    className="h-9 min-h-9! flex-1 gap-1 rounded-full border border-transparent bg-transparent px-1.5 py-0 text-xs font-extrabold whitespace-nowrap text-foreground/75 tabular-nums shadow-none transition-all hover:bg-transparent hover:text-foreground data-[state=on]:border-primary/25 data-[state=on]:bg-surface-elevated data-[state=on]:text-accent-text data-[state=on]:shadow-xs md:h-8 md:min-h-8! md:flex-none md:px-3.5 md:text-[13px] md:data-[state=on]:border-transparent md:data-[state=on]:text-foreground"
+                  >
+                    <span>{option.label}</span>
+                    {typeof option.count === "number" && (
+                      <span className="text-[11px] opacity-80 md:text-xs">
+                        {option.count}
+                      </span>
+                    )}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            ) : (
+              <InputGroup className="h-11 min-w-0 flex-1 rounded-full border-border/80 bg-surface-elevated shadow-2xs md:hidden">
+                <InputGroupAddon align="inline-start" className="pl-3">
+                  <Search
+                    className="text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </InputGroupAddon>
+                <InputGroupInput
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search upcoming exams…"
+                  aria-label="Search live exams"
+                  className="text-base font-medium"
+                />
+                {search && (
+                  <InputGroupAddon align="inline-end" className="pr-1">
+                    <InputGroupButton
+                      size="icon-xs"
+                      className="size-7 min-h-0! rounded-full"
+                      aria-label="Clear search"
+                      onClick={() => setSearch("")}
+                    >
+                      <X aria-hidden="true" />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                )}
+              </InputGroup>
+            )}
 
-      <FilterToolbar
-        aria-label="Filter live exams"
-        chips={isCatalogTab ? activeChips : []}
-        onResetAll={resetAllFilters}
-      >
-        {showAttemptFilter && (
-          <FilterSegmentGroup
-            value={effectiveAttemptStatus}
-            onValueChange={(next) => {
-              if (
-                next === "ALL" ||
-                next === "UNATTEMPTED" ||
-                next === "ATTEMPTED"
-              ) {
-                setAttemptStatus(next)
-              }
-            }}
-            ariaLabel="Filter exams by attempt status"
-            options={[
-              { value: "ALL", label: "All", count: attemptTotalCount },
-              {
-                value: "UNATTEMPTED",
-                label: "Not Taken",
-                count: counts?.unattempted,
-              },
-              {
-                value: "ATTEMPTED",
-                label: "Attempted",
-                count: counts?.attempted,
-              },
-            ]}
-          />
-        )}
-        {isCatalogTab && (
-          <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
-            <FilterSearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder="Search live exams in English or বাংলা..."
-              ariaLabel="Search live exams"
+            <div className="flex shrink-0 items-center gap-2 md:flex-1 md:justify-end xl:max-w-2xl">
+              <div className="hidden min-w-0 flex-1 md:flex">
+                <FilterSearchInput
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search live exams in English or বাংলা..."
+                  ariaLabel="Search live exams"
+                />
+              </div>
+
+              {isMobile ? (
+                <Button
+                  type="button"
+                  variant={
+                    mobileSecondaryFilterCount > 0
+                      ? "outline-primary"
+                      : "outline"
+                  }
+                  onClick={() => setFiltersOpen(true)}
+                  className="relative size-11 shrink-0 rounded-full border-border/80 bg-surface-elevated p-0 shadow-2xs"
+                >
+                  <SlidersHorizontal className="size-4.5" aria-hidden="true" />
+                  <span className="sr-only">Filters</span>
+                  {mobileSecondaryFilterCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1 -right-1 flex size-[18px] items-center justify-center rounded-full bg-primary text-[10px] font-extrabold text-primary-foreground tabular-nums shadow-xs ring-2 ring-background"
+                    >
+                      {mobileSecondaryFilterCount}
+                    </span>
+                  )}
+                </Button>
+              ) : (
+                categories.length > 0 && (
+                  <FilterPopover
+                    open={filtersOpen}
+                    onOpenChange={setFiltersOpen}
+                    activeCount={activeFacetCount}
+                    title="Filter Live Exams"
+                    onClear={() => setSelectedCode("ALL")}
+                  >
+                    <FilterField label="Category">
+                      <Select
+                        value={selectedCode || "ALL"}
+                        onValueChange={setSelectedCode}
+                      >
+                        <SelectTrigger
+                          aria-label="Filter by category"
+                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Categories" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Categories</SelectItem>
+                            {categories.map((cat) => (
+                              <SelectItem key={cat.id} value={cat.code}>
+                                {cat.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+                  </FilterPopover>
+                )
+              )}
+            </div>
+          </div>
+
+          {activeChips.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
+              {activeChips.map((chip) => (
+                <Badge
+                  key={chip.key}
+                  variant="accent"
+                  className="h-7 gap-1 rounded-full pr-1 pl-2.5 text-xs font-extrabold"
+                >
+                  <span>{chip.label}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Remove ${chip.label}`}
+                    onClick={chip.onClear}
+                    className="size-5 min-h-0! rounded-full"
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                </Badge>
+              ))}
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={resetAllFilters}
+                className="h-7 min-h-0! rounded-full px-2.5 text-xs font-extrabold text-accent-text"
+              >
+                <FilterX data-icon="inline-start" aria-hidden="true" />
+                Reset all
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Native Mobile Bottom Sheet for Search & Category Filter */}
+      {isMobile && isCatalogTab && (
+        <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+          <SheetContent
+            side="bottom"
+            className="max-h-[85dvh] gap-4 overflow-y-auto rounded-t-[28px] border-t border-border/80 bg-surface-elevated px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+          >
+            <span
+              aria-hidden="true"
+              className="mx-auto h-1 w-10 shrink-0 rounded-full bg-border"
             />
+            <SheetHeader className="p-0 pr-8">
+              <SheetTitle className="font-display text-base font-extrabold">
+                Search &amp; Filters
+              </SheetTitle>
+              <SheetDescription className="text-xs">
+                Find exams by title or narrow down by category.
+              </SheetDescription>
+            </SheetHeader>
+
+            <InputGroup className="h-11 rounded-full border-border/80 bg-background shadow-2xs">
+              <InputGroupAddon align="inline-start" className="pl-3">
+                <Search className="text-muted-foreground" aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search live exams in English or বাংলা…"
+                aria-label="Search live exams"
+                className="text-base font-medium"
+              />
+              {search && (
+                <InputGroupAddon align="inline-end" className="pr-1">
+                  <InputGroupButton
+                    size="icon-xs"
+                    className="size-7 min-h-0! rounded-full"
+                    aria-label="Clear search"
+                    onClick={() => setSearch("")}
+                  >
+                    <X aria-hidden="true" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
 
             {categories.length > 0 && (
-              <FilterPopover
-                open={filtersOpen}
-                onOpenChange={setFiltersOpen}
-                activeCount={activeFacetCount}
-                title="Filter Live Exams"
-                onClear={() => setSelectedCode("ALL")}
-              >
-                <FilterField label="Category">
-                  <Select
-                    value={selectedCode || "ALL"}
-                    onValueChange={setSelectedCode}
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+                  Category
+                </span>
+                <ToggleGroup
+                  type="single"
+                  variant="surface"
+                  size="sm"
+                  value={selectedCode || "ALL"}
+                  onValueChange={(next) => {
+                    if (next) setSelectedCode(next)
+                  }}
+                  aria-label="Filter by category"
+                  className="grid w-full grid-cols-2 gap-1.5"
+                >
+                  <ToggleGroupItem
+                    value="ALL"
+                    className="h-10 min-h-10! w-full justify-start rounded-xl px-3 text-xs font-bold"
                   >
-                    <SelectTrigger
-                      aria-label="Filter by category"
-                      className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                    All Categories
+                  </ToggleGroupItem>
+                  {categories.map((cat) => (
+                    <ToggleGroupItem
+                      key={cat.id}
+                      value={cat.code}
+                      className="h-10 min-h-10! w-full justify-start rounded-xl px-3 text-xs font-bold"
                     >
-                      <SelectValue placeholder="All Categories" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="ALL">All Categories</SelectItem>
-                        {categories.map((cat) => (
-                          <SelectItem key={cat.id} value={cat.code}>
-                            {cat.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </FilterField>
-              </FilterPopover>
+                      <span className="truncate">{cat.name}</span>
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
             )}
-          </div>
-        )}
-      </FilterToolbar>
+
+            <div className="flex items-center gap-2 pt-1">
+              {mobileSecondaryFilterCount > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setSearch("")
+                    setSelectedCode("ALL")
+                  }}
+                  className="h-11 flex-1 rounded-full font-bold"
+                >
+                  <FilterX data-icon="inline-start" aria-hidden="true" />
+                  Clear
+                </Button>
+              )}
+              <Button
+                type="button"
+                onClick={() => setFiltersOpen(false)}
+                className="h-11 flex-1 rounded-full font-bold"
+              >
+                Show Results
+              </Button>
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
 
         <>
           {examsQuery.isError && (
@@ -339,7 +568,7 @@ export function ExamsCatalogClient({
                 )
               }
               title={
-                activeChips.length > 0
+                hasAnyFilterActive
                   ? "No matching exams found"
                   : tab === "UPCOMING"
                     ? "No upcoming exams scheduled yet"
@@ -348,14 +577,14 @@ export function ExamsCatalogClient({
                       : "No exams published yet"
               }
               description={
-                activeChips.length > 0
+                hasAnyFilterActive
                   ? activeCategory
                     ? `No exams in ${activeCategory.name} match your filters right now.`
                     : "Try switching status tabs or clearing your search."
                   : "New live model tests and practice exams will appear here once published."
               }
               action={
-                activeChips.length > 0 ? (
+                hasAnyFilterActive ? (
                   <Button
                     type="button"
                     size="sm"

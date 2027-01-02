@@ -277,4 +277,60 @@ describe("ExamsCatalogClient attempt record states & status filtering", () => {
       ).toBe(true)
     })
   })
+
+  it("opens compact mobile bottom sheet for search and category on phone viewports", async () => {
+    const user = userEvent.setup()
+    const origWidth = window.innerWidth
+    Object.defineProperty(window, "innerWidth", {
+      writable: true,
+      configurable: true,
+      value: 375,
+    })
+
+    try {
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+        const url = String(input)
+        if (url.includes("/preparation/keys")) {
+          return jsonResponse({ keys: {}, activeCount: 0 })
+        }
+        return jsonResponse({
+          exams: MOCK_EXAMS,
+          counts: { live: 4, upcoming: 0, all: 4, attempted: 3, unattempted: 1 },
+          pagination: {
+            page: 1,
+            pageSize: 9,
+            total: 4,
+            totalPages: 1,
+            hasPrev: false,
+            hasNext: false,
+          },
+        })
+      })
+
+      render(
+        <QueryClientProvider client={createClient()}>
+          <PreparationSavedProvider>
+            <ExamsCatalogClient exams={[]} section="LIVE" />
+          </PreparationSavedProvider>
+        </QueryClientProvider>
+      )
+
+      expect(await screen.findByText("Unattempted Live Exam")).toBeInTheDocument()
+      await user.click(screen.getByRole("button", { name: /Filters/i }))
+
+      expect(await screen.findByText("Search & Filters")).toBeInTheDocument()
+      expect(
+        screen.getByPlaceholderText("Search live exams in English or বাংলা…")
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole("radio", { name: "All Categories" })
+      ).toBeInTheDocument()
+    } finally {
+      Object.defineProperty(window, "innerWidth", {
+        writable: true,
+        configurable: true,
+        value: origWidth,
+      })
+    }
+  })
 })
