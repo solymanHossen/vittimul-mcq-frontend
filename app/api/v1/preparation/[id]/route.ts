@@ -7,6 +7,7 @@ import {
   updatePreparationItem,
   deletePreparationItem,
   preparationUpdateSchema,
+  PreparationConflictError,
   PreparationNotFoundError,
 } from "@/lib/server/preparation-service"
 
@@ -20,17 +21,15 @@ async function update(request: NextRequest, context: Context) {
   try {
     return apiSuccess(
       {
-        item: await updatePreparationItem(
-          auth.user.id,
-          id,
-          body.data.completed
-        ),
+        item: await updatePreparationItem(auth.user.id, id, body.data),
       },
       "Preparation updated."
     )
   } catch (error) {
     if (error instanceof PreparationNotFoundError)
       return apiError(error.message, 404, "ITEM_NOT_FOUND")
+    if (error instanceof PreparationConflictError)
+      return apiError(error.message, 409, "PREPARATION_CONFLICT")
     throw error
   }
 }

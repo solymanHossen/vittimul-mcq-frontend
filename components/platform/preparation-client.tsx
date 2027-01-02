@@ -10,26 +10,38 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowRight,
   BookOpen,
+  Calendar,
+  Check,
   CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
+  Database,
   FilterX,
   Layers,
   MoreHorizontal,
+  Pencil,
+  Pin,
+  PinOff,
+  PlayCircle,
   Plus,
   RotateCcw,
+  StickyNote,
   Target,
   Trash2,
 } from "lucide-react"
 import { toast } from "sonner"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import { formatCentiMarks } from "@/lib/engine/scoring"
 import type { Exam } from "@/types/domain"
 import type {
   PreparationItem,
   PreparationListResponse,
+  PreparationUpdateInput,
 } from "@/types/preparation"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
@@ -38,11 +50,22 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import {
   Select,
@@ -68,16 +91,50 @@ export const PREPARATION_KINDS = {
   STUDY: { label: "পড়ব", action: "পড়ুন", icon: BookOpen },
   EXAM: { label: "পরীক্ষা দেব", action: "পরীক্ষা দিন", icon: ClipboardList },
   PRACTICE: { label: "অনুশীলন", action: "শুরু করুন", icon: Target },
+  PAPER: { label: "প্রশ্নব্যাংক", action: "খুলুন", icon: Database },
+  MISTAKES: { label: "ভুল প্রশ্ন", action: "সংশোধন করুন", icon: AlertCircle },
   REVIEW: { label: "প্রশ্নের সেট", action: "রিভিউ করুন", icon: Layers },
 } as const
 
-const VALID_KINDS = new Set(["ALL", "STUDY", "EXAM", "PRACTICE", "REVIEW"])
+const VALID_KINDS = new Set([
+  "ALL",
+  "STUDY",
+  "EXAM",
+  "PRACTICE",
+  "PAPER",
+  "MISTAKES",
+  "REVIEW",
+])
 const VALID_STATUSES = new Set(["active", "completed", "all"])
 
 function errorMessage(error: unknown) {
   return error instanceof Error
     ? error.message
     : "কাজটি করা যায়নি। আবার চেষ্টা করুন।"
+}
+
+function getLocalDateIso(offsetDays = 0): string {
+  const now = new Date()
+  now.setDate(now.getDate() + offsetDays)
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, "0")
+  const d = String(now.getDate()).padStart(2, "0")
+  return `${y}-${m}-${d}`
+}
+
+function getTargetDateLabel(
+  iso: string | null,
+  completed: boolean
+): { text: string; tone: "overdue" | "today" | "upcoming" } | null {
+  if (!iso) return null
+  const todayIso = getLocalDateIso(0)
+  const tomorrowIso = getLocalDateIso(1)
+  if (iso === todayIso) return { text: "আজ", tone: "today" }
+  if (iso === tomorrowIso) return { text: "আগামীকাল", tone: "upcoming" }
+  if (!completed && iso < todayIso) {
+    return { text: `মেয়াদোত্তীর্ণ (${iso})`, tone: "overdue" }
+  }
+  return { text: iso, tone: "upcoming" }
 }
 
 export function PreparationClient() {
@@ -92,34 +149,53 @@ export function PreparationClient() {
     .trim()
     .toLowerCase()
   const urlStatus = VALID_STATUSES.has(rawStatus) ? rawStatus : "active"
+  const urlPinned =
+    searchParams?.get("pinned") === "1" ||
+    searchParams?.get("pinned") === "true"
 
   const [kind, setKindState] = useState(urlKind)
   const [status, setStatusState] = useState(urlStatus)
+  const [pinnedOnly, setPinnedOnlyState] = useState(urlPinned)
   const [search, setSearch] = useState(() =>
     (searchParams?.get("q") ?? "").trim()
   )
   const debouncedSearch = useDebouncedValue(search.trim(), 260)
   const [adding, setAdding] = useState(false)
+  const [editingItem, setEditingItem] = useState<PreparationItem | null>(null)
+  const [editPinned, setEditPinned] = useState(false)
+  const [editTargetDate, setEditTargetDate] = useState("")
+  const [editNote, setEditNote] = useState("")
+  const [editCount, setEditCount] = useState("20")
+  const [editDifficulty, setEditDifficulty] = useState("ALL")
+
   const [page, setPage] = useResettablePage(
-    `${kind}:${status}:${debouncedSearch}`
+    `${kind}:${status}:${pinnedOnly}:${debouncedSearch}`
   )
   const [launchingId, setLaunchingId] = useState<string | null>(null)
   const launchLock = useRef(false)
+  const [nowMs] = useState(() => Date.now())
 
   const syncUrl = useCallback(
-    (next: { kind?: string; status?: string; q?: string }) => {
+    (next: {
+      kind?: string
+      status?: string
+      pinnedOnly?: boolean
+      q?: string
+    }) => {
       if (!pathname) return
       const targetKind = next.kind ?? kind
       const targetStatus = next.status ?? status
+      const targetPinned = next.pinnedOnly ?? pinnedOnly
       const targetQ = next.q !== undefined ? next.q : search.trim()
       const params = new URLSearchParams()
       if (targetKind !== "ALL") params.set("kind", targetKind)
       if (targetStatus !== "active") params.set("status", targetStatus)
+      if (targetPinned) params.set("pinned", "1")
       if (targetQ) params.set("q", targetQ)
       const qs = params.toString()
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
     },
-    [kind, pathname, router, search, status]
+    [kind, pathname, pinnedOnly, router, search, status]
   )
 
   const setKind = (nextKind: string) => {
@@ -132,10 +208,16 @@ export function PreparationClient() {
     syncUrl({ status: nextStatus })
   }
 
+  const setPinnedOnly = (nextPinned: boolean) => {
+    setPinnedOnlyState(nextPinned)
+    syncUrl({ pinnedOnly: nextPinned })
+  }
+
   const list = useQuery({
     queryKey: queryKeys.preparation.list({
       kind,
       status,
+      pinnedOnly,
       q: debouncedSearch,
       page,
     }),
@@ -146,6 +228,7 @@ export function PreparationClient() {
         page: String(page),
         pageSize: "12",
       })
+      if (pinnedOnly) params.set("pinnedOnly", "1")
       if (debouncedSearch) params.set("q", debouncedSearch)
       return (
         await api.get<PreparationListResponse>(
@@ -167,9 +250,16 @@ export function PreparationClient() {
   }
 
   const update = useMutation({
-    mutationFn: ({ id, completed }: { id: string; completed: boolean }) =>
-      api.patch(`/preparation/${id}`, { completed }),
-    onSuccess: refresh,
+    mutationFn: ({
+      id,
+      patch,
+    }: {
+      id: string
+      patch: PreparationUpdateInput
+    }) => api.patch<{ item: PreparationItem }>(`/preparation/${id}`, patch),
+    onSuccess: async () => {
+      await refresh()
+    },
     onError: (error) => toast.error(errorMessage(error)),
   })
 
@@ -197,16 +287,59 @@ export function PreparationClient() {
     onError: (error) => toast.error(errorMessage(error)),
   })
 
-  const launchPractice = async (item: PreparationItem) => {
+  const openEditDialog = (item: PreparationItem) => {
+    setEditingItem(item)
+    setEditPinned(Boolean(item.pinned))
+    setEditTargetDate(item.targetDateIso ?? "")
+    setEditNote(item.note ?? "")
+    setEditCount(String(item.questionCount ?? 20))
+    setEditDifficulty(item.difficulty ? String(item.difficulty) : "ALL")
+  }
+
+  const saveEditDialog = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!editingItem) return
+    const isCountEditable =
+      editingItem.kind === "PRACTICE" || editingItem.kind === "MISTAKES"
+    const parsedCount = Number(editCount)
+    if (
+      isCountEditable &&
+      (!Number.isInteger(parsedCount) || parsedCount < 1 || parsedCount > 100)
+    ) {
+      toast.error("প্রশ্নসংখ্যা ১ থেকে ১০০-এর মধ্যে হতে হবে।")
+      return
+    }
+    const patch: PreparationUpdateInput = {
+      pinned: editPinned,
+      targetDate: editTargetDate.trim() || null,
+      note: editNote.trim() || null,
+      ...(isCountEditable ? { questionCount: parsedCount } : {}),
+      ...(editingItem.kind === "PRACTICE"
+        ? {
+            difficulty:
+              editDifficulty !== "ALL" ? Number(editDifficulty) : null,
+          }
+        : {}),
+    }
+    try {
+      await update.mutateAsync({ id: editingItem.id, patch })
+      toast.success("প্রস্তুতির তথ্য আপডেট হয়েছে।")
+      setEditingItem(null)
+    } catch {
+      // handled by mutation onError
+    }
+  }
+
+  const launchDrill = async (item: PreparationItem) => {
     if (launchLock.current || item.available === false) return
     launchLock.current = true
     setLaunchingId(item.id)
     try {
       const result = await api.post<{ exam: Exam }>("/exams", {
-        mode: "CUSTOM_PRACTICE",
+        mode: item.kind === "MISTAKES" ? "FIX_IT_CUSTOM" : "CUSTOM_PRACTICE",
         subjectId: item.subjectId,
         topicId: item.topicId,
-        maxQuestions: item.questionCount,
+        maxQuestions: item.questionCount ?? 15,
         difficulty: item.difficulty,
         title: item.title,
       })
@@ -231,6 +364,8 @@ export function PreparationClient() {
     { value: "STUDY", label: "পড়ব", count: counts?.study },
     { value: "EXAM", label: "পরীক্ষা", count: counts?.exam },
     { value: "PRACTICE", label: "অনুশীলন", count: counts?.practice },
+    { value: "PAPER", label: "প্রশ্নব্যাংক", count: counts?.paper },
+    { value: "MISTAKES", label: "ভুল প্রশ্ন", count: counts?.mistakes },
     { value: "REVIEW", label: "প্রশ্নের সেট", count: counts?.review },
   ]
 
@@ -241,6 +376,13 @@ export function PreparationClient() {
       key: "kind",
       label: `ধরন: ${label}`,
       onClear: () => setKind("ALL"),
+    })
+  }
+  if (pinnedOnly) {
+    chips.push({
+      key: "pinned",
+      label: "আজকের ফোকাস",
+      onClear: () => setPinnedOnly(false),
     })
   }
   if (status !== "active") {
@@ -264,12 +406,16 @@ export function PreparationClient() {
   const resetFilters = () => {
     setKindState("ALL")
     setStatusState("active")
+    setPinnedOnlyState(false)
     setSearch("")
-    syncUrl({ kind: "ALL", status: "active", q: "" })
+    syncUrl({ kind: "ALL", status: "active", pinnedOnly: false, q: "" })
   }
 
   const hasFiltersActive =
-    kind !== "ALL" || status !== "active" || Boolean(debouncedSearch)
+    kind !== "ALL" ||
+    status !== "active" ||
+    pinnedOnly ||
+    Boolean(debouncedSearch)
 
   return (
     <div
@@ -282,7 +428,7 @@ export function PreparationClient() {
             আমার প্রস্তুতি
           </h1>
           <p className="mt-1.5 text-sm font-semibold text-muted-foreground">
-            পড়া, পরীক্ষা ও অনুশীলন—আপনার নিজের তালিকা।
+            পড়া, পরীক্ষা, অনুশীলন ও প্রশ্নব্যাংক—আপনার ব্যক্তিগত স্টাডি প্ল্যানার।
           </p>
         </div>
         <Button
@@ -318,23 +464,38 @@ export function PreparationClient() {
                 {completionPct}%
               </span>
             </p>
-            {counts.completed > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={clearCompleted.isPending}
-                onClick={() => clearCompleted.mutate()}
-                className="h-8 rounded-lg px-2.5 text-xs font-bold text-muted-foreground hover:text-destructive-text"
-              >
-                {clearCompleted.isPending ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <Trash2 data-icon="inline-start" aria-hidden="true" />
-                )}
-                সম্পন্নগুলো সরান
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {(counts.pinned ?? 0) > 0 && (
+                <Button
+                  type="button"
+                  variant={pinnedOnly ? "default" : "outline"}
+                  size="sm"
+                  aria-pressed={pinnedOnly}
+                  onClick={() => setPinnedOnly(!pinnedOnly)}
+                  className="h-8 rounded-lg px-2.5 text-xs font-bold tabular-nums"
+                >
+                  <Pin data-icon="inline-start" aria-hidden="true" />
+                  আজকের ফোকাস ({counts.pinned})
+                </Button>
+              )}
+              {counts.completed > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={clearCompleted.isPending}
+                  onClick={() => clearCompleted.mutate()}
+                  className="h-8 rounded-lg px-2.5 text-xs font-bold text-muted-foreground hover:text-destructive-text"
+                >
+                  {clearCompleted.isPending ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <Trash2 data-icon="inline-start" aria-hidden="true" />
+                  )}
+                  সম্পন্নগুলো সরান
+                </Button>
+              )}
+            </div>
           </div>
           <Progress
             value={completionPct}
@@ -363,7 +524,7 @@ export function PreparationClient() {
           <FilterSearchInput
             value={search}
             onChange={(value) => setSearch(value)}
-            placeholder="বিষয়, পরীক্ষা বা সেট খুঁজুন…"
+            placeholder="বিষয়, পরীক্ষা, নোট বা সেট খুঁজুন…"
             ariaLabel="প্রস্তুতির তালিকায় খুঁজুন"
             className="h-11 rounded-xl"
           />
@@ -414,7 +575,7 @@ export function PreparationClient() {
           description={
             counts?.all
               ? "অন্য ধরন, অবস্থা বা অনুসন্ধান পরিবর্তন করে দেখুন।"
-              : "যে বিষয় পড়বেন, পরীক্ষা দেবেন বা প্রশ্নের সেট রিভিউ করবেন—যোগ করুন।"
+              : "যে বিষয় পড়বেন, পরীক্ষা দেবেন, প্রশ্নব্যাংক বা ভুল প্রশ্ন প্র্যাকটিস করবেন—যোগ করুন।"
           }
           action={
             counts?.all && hasFiltersActive ? (
@@ -451,31 +612,84 @@ export function PreparationClient() {
               const details = PREPARATION_KINDS[item.kind]
               const Icon = details.icon
               const unavailable = item.available === false
+              const live = item.live
+              const dateMeta = getTargetDateLabel(
+                item.targetDateIso ?? null,
+                item.completed
+              )
               const busy =
                 (update.isPending && update.variables?.id === item.id) ||
                 (remove.isPending && remove.variables === item.id)
 
+              const isUpcomingExam =
+                item.kind === "EXAM" &&
+                typeof live?.startsAtMs === "number" &&
+                live.startsAtMs > nowMs
+
+              const primaryCtaLabel =
+                item.kind === "EXAM" && live?.inProgressAttemptId
+                  ? "চালিয়ে যান"
+                  : item.kind === "EXAM" && (live?.attemptCount ?? 0) > 0
+                    ? "আবার দিন"
+                    : item.kind === "REVIEW" && (live?.dueCards ?? 0) > 0
+                      ? `রিভিউ (${live!.dueCards})`
+                      : details.action
+
               return (
                 <li
                   key={item.id}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-3 p-4 sm:gap-x-4 sm:p-5"
+                  className={cn(
+                    "flex flex-wrap items-start gap-x-3 gap-y-3 p-4 sm:items-center sm:gap-x-4 sm:p-5",
+                    item.pinned && !item.completed && "bg-accent/25"
+                  )}
                 >
                   <Checkbox
                     checked={item.completed}
                     disabled={busy || unavailable}
                     onCheckedChange={(checked) =>
-                      update.mutate({ id: item.id, completed: checked === true })
+                      update.mutate({
+                        id: item.id,
+                        patch: { completed: checked === true },
+                      })
                     }
                     aria-label={`${item.completed ? "আবার বাকি রাখুন" : "সম্পন্ন চিহ্নিত করুন"}: ${item.title}`}
-                    className="size-5 rounded-md"
+                    className="mt-1 size-5 rounded-md sm:mt-0"
                   />
 
                   <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
+                    {/* Meta badges row */}
+                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-primary">
                         <Icon className="size-3.5" aria-hidden="true" />
                         {details.label}
                       </span>
+
+                      {item.pinned && !item.completed && (
+                        <Badge
+                          variant="accent"
+                          className="gap-1 rounded-sm px-1.5 py-0 text-xs font-bold"
+                        >
+                          <Pin className="size-3" aria-hidden="true" />
+                          আজকের ফোকাস
+                        </Badge>
+                      )}
+
+                      {dateMeta && (
+                        <Badge
+                          variant={
+                            dateMeta.tone === "overdue"
+                              ? "warning"
+                              : dateMeta.tone === "today"
+                                ? "accent"
+                                : "outline"
+                          }
+                          className="gap-1 rounded-sm px-1.5 py-0 text-xs font-bold tabular-nums"
+                        >
+                          <Calendar className="size-3" aria-hidden="true" />
+                          {dateMeta.text}
+                        </Badge>
+                      )}
+
                       {item.completed && !unavailable && (
                         <Badge
                           variant="success"
@@ -484,6 +698,7 @@ export function PreparationClient() {
                           সম্পন্ন
                         </Badge>
                       )}
+
                       {unavailable && (
                         <Badge
                           variant="warning"
@@ -497,6 +712,7 @@ export function PreparationClient() {
                         </Badge>
                       )}
                     </div>
+
                     <h2
                       className={cn(
                         "font-display text-lg leading-relaxed font-extrabold text-pretty wrap-anywhere sm:text-xl",
@@ -507,14 +723,187 @@ export function PreparationClient() {
                     >
                       {item.title}
                     </h2>
-                    {item.subtitle && (
-                      <p className="mt-1 text-sm font-medium text-muted-foreground">
-                        {item.subtitle}
+
+                    {/* Subtitle + Live Progress Chips */}
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
+                      {item.subtitle && <span>{item.subtitle}</span>}
+
+                      {/* Live EXAM progress */}
+                      {item.kind === "EXAM" && live?.inProgressAttemptId && (
+                        <Badge
+                          variant="accent"
+                          className="rounded-sm px-1.5 py-0 text-xs font-bold"
+                        >
+                          চলমান পরীক্ষা
+                        </Badge>
+                      )}
+                      {item.kind === "EXAM" && (live?.attemptCount ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-1 font-bold text-foreground">
+                          <ClipboardCheck
+                            className="size-3.5 text-accent-text"
+                            aria-hidden="true"
+                          />
+                          Taken {live!.attemptCount}×
+                          {live?.bestScoreCenti !== null &&
+                          live?.bestScoreCenti !== undefined
+                            ? ` · Best ${formatCentiMarks(live.bestScoreCenti)}`
+                            : live?.hasSealedResult
+                              ? " · ফলাফল অপেক্ষমাণ"
+                              : ""}
+                        </span>
+                      )}
+                      {isUpcomingExam && live?.startsAtMs && (
+                        <span className="font-bold text-warning">
+                          শুরু: {new Date(live.startsAtMs).toLocaleDateString()}
+                        </span>
+                      )}
+
+                      {/* Live STUDY / PRACTICE progress */}
+                      {(item.kind === "STUDY" || item.kind === "PRACTICE") &&
+                        typeof live?.masteryPercent === "number" && (
+                          <span
+                            className={cn(
+                              "font-bold",
+                              live.masteryPercent >= 70
+                                ? "text-success"
+                                : "text-accent-text"
+                            )}
+                          >
+                            {live.masteryPercent}% দক্ষতা
+                          </span>
+                        )}
+                      {item.kind === "STUDY" &&
+                        typeof live?.videosTotal === "number" &&
+                        live.videosTotal > 0 && (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 font-bold",
+                              (live.videosWatched ?? 0) >= live.videosTotal
+                                ? "text-success"
+                                : "text-foreground"
+                            )}
+                          >
+                            <PlayCircle
+                              className="size-3.5"
+                              aria-hidden="true"
+                            />
+                            {live.videosWatched ?? 0}/{live.videosTotal} Watched
+                          </span>
+                        )}
+
+                      {/* Live REVIEW progress */}
+                      {item.kind === "REVIEW" &&
+                        typeof live?.totalCards === "number" && (
+                          <span className="font-bold text-foreground">
+                            {(live.dueCards ?? 0) > 0 ||
+                            (live.newCards ?? 0) > 0
+                              ? `${live.dueCards ?? 0} বাকি · ${live.newCards ?? 0} নতুন`
+                              : live.totalCards > 0
+                                ? "সব কার্ড রিভিউ সম্পন্ন"
+                                : "কার্ড নেই"}
+                          </span>
+                        )}
+
+                      {/* Live PAPER read state */}
+                      {item.kind === "PAPER" && live?.isRead && (
+                        <span className="inline-flex items-center gap-1 font-bold text-success">
+                          <CheckCircle2
+                            className="size-3.5"
+                            aria-hidden="true"
+                          />
+                          পড়া হয়েছে
+                        </span>
+                      )}
+
+                      {/* Live MISTAKES count */}
+                      {item.kind === "MISTAKES" &&
+                        typeof live?.mistakeCount === "number" && (
+                          <span
+                            className={cn(
+                              "font-bold",
+                              live.mistakeCount > 0
+                                ? "text-destructive-text"
+                                : "text-success"
+                            )}
+                          >
+                            {live.mistakeCount > 0
+                              ? `${live.mistakeCount}টি ভুল প্রশ্ন বাকি`
+                              : "কোনো ভুল বাকি নেই"}
+                          </span>
+                        )}
+                    </div>
+
+                    {/* Personal Note */}
+                    {item.note && (
+                      <p className="mt-1.5 inline-flex items-start gap-1.5 rounded-md bg-muted/45 px-2.5 py-1 text-xs font-medium text-foreground">
+                        <StickyNote
+                          className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        <span className="wrap-anywhere">{item.note}</span>
                       </p>
                     )}
+
+                    {/* Smart Ready-to-Complete nudge */}
+                    {live?.readyToComplete &&
+                      !item.completed &&
+                      !unavailable && (
+                        <div className="mt-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              update.mutate({
+                                id: item.id,
+                                patch: { completed: true },
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-success/35 bg-success-subtle px-2 py-0.5 text-xs font-bold text-success transition-opacity hover:opacity-85"
+                          >
+                            <Check className="size-3" aria-hidden="true" />
+                            কাজটি হয়েছে — সম্পন্ন মার্ক করুন
+                          </button>
+                        </div>
+                      )}
                   </div>
 
+                  {/* Row Actions */}
                   <div className="flex w-full items-center justify-end gap-2 pl-8 sm:w-auto sm:pl-0">
+                    {!unavailable && !item.completed && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={busy}
+                        aria-label={
+                          item.pinned
+                            ? `ফোকাস থেকে সরান: ${item.title}`
+                            : `আজকের ফোকাসে পিন করুন: ${item.title}`
+                        }
+                        title={
+                          item.pinned
+                            ? "আজকের ফোকাস থেকে সরান"
+                            : "আজকের ফোকাসে পিন করুন"
+                        }
+                        onClick={() =>
+                          update.mutate({
+                            id: item.id,
+                            patch: { pinned: !item.pinned },
+                          })
+                        }
+                        className={cn(
+                          "size-10 rounded-lg text-muted-foreground",
+                          item.pinned && "bg-accent text-accent-text"
+                        )}
+                      >
+                        {item.pinned ? (
+                          <PinOff className="size-4" aria-hidden="true" />
+                        ) : (
+                          <Pin className="size-4" aria-hidden="true" />
+                        )}
+                      </Button>
+                    )}
+
                     {unavailable ? (
                       <Button
                         type="button"
@@ -533,22 +922,20 @@ export function PreparationClient() {
                         )}
                         তালিকা থেকে সরান
                       </Button>
-                    ) : item.kind === "PRACTICE" ? (
+                    ) : item.kind === "PRACTICE" ||
+                      item.kind === "MISTAKES" ? (
                       <Button
                         disabled={launchingId !== null || busy}
-                        onClick={() => void launchPractice(item)}
+                        onClick={() => void launchDrill(item)}
                         variant="outline"
                         className="min-h-11 flex-1 rounded-lg font-bold sm:flex-none"
                       >
                         {launchingId === item.id ? (
                           <Spinner data-icon="inline-start" />
                         ) : (
-                          <Target
-                            data-icon="inline-start"
-                            aria-hidden="true"
-                          />
+                          <Icon data-icon="inline-start" aria-hidden="true" />
                         )}
-                        {details.action}
+                        {primaryCtaLabel}
                       </Button>
                     ) : (
                       <Button
@@ -557,7 +944,7 @@ export function PreparationClient() {
                         className="min-h-11 flex-1 rounded-lg font-bold sm:flex-none"
                       >
                         <Link href={item.href}>
-                          {details.action}
+                          {primaryCtaLabel}
                           <ArrowRight
                             data-icon="inline-end"
                             aria-hidden="true"
@@ -574,17 +961,48 @@ export function PreparationClient() {
                             size="icon"
                             disabled={busy}
                             aria-label={`আরও অপশন: ${item.title}`}
-                            className="size-11 rounded-lg"
+                            className="size-10 rounded-lg"
                           >
                             <MoreHorizontal aria-hidden="true" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem
+                            onSelect={() => openEditDialog(item)}
+                          >
+                            <Pencil aria-hidden="true" />
+                            সম্পাদনা করুন
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
                             onSelect={() =>
                               update.mutate({
                                 id: item.id,
-                                completed: !item.completed,
+                                patch: { pinned: !item.pinned },
+                              })
+                            }
+                          >
+                            {item.pinned ? (
+                              <PinOff aria-hidden="true" />
+                            ) : (
+                              <Pin aria-hidden="true" />
+                            )}
+                            {item.pinned
+                              ? "ফোকাস থেকে সরান"
+                              : "আজকের ফোকাসে পিন করুন"}
+                          </DropdownMenuItem>
+                          {item.kind === "PAPER" && live?.paperExamId && (
+                            <DropdownMenuItem asChild>
+                              <Link href={`/exams/${live.paperExamId}`}>
+                                <Target aria-hidden="true" />
+                                প্র্যাকটিস এক্সাম দিন
+                              </Link>
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              update.mutate({
+                                id: item.id,
+                                patch: { completed: !item.completed },
                               })
                             }
                           >
@@ -593,6 +1011,7 @@ export function PreparationClient() {
                               ? "আবার বাকি রাখুন"
                               : "সম্পন্ন করুন"}
                           </DropdownMenuItem>
+                          <DropdownMenuSeparator />
                           <DropdownMenuItem
                             onSelect={() => remove.mutate(item.id)}
                             className="text-destructive-text"
@@ -619,15 +1038,174 @@ export function PreparationClient() {
         />
       )}
 
+      {/* Edit Planner / Practice Config Dialog */}
+      <Dialog
+        open={editingItem !== null}
+        onOpenChange={(open) => {
+          if (!open && !update.isPending) setEditingItem(null)
+        }}
+      >
+        <DialogContent className="rounded-2xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-extrabold">
+              প্রস্তুতি সম্পাদনা করুন
+            </DialogTitle>
+            <DialogDescription className="text-sm font-medium">
+              {editingItem?.title}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => void saveEditDialog(e)} className="flex flex-col gap-4">
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-muted/35 px-3.5 py-2.5 text-sm font-bold">
+              <span className="inline-flex items-center gap-2">
+                <Pin className="size-4 text-primary" aria-hidden="true" />
+                আজকের ফোকাসে পিন করুন
+              </span>
+              <Checkbox
+                checked={editPinned}
+                onCheckedChange={(v) => setEditPinned(Boolean(v))}
+              />
+            </label>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="prep-edit-date" className="font-bold">
+                লক্ষ্য তারিখ (ঐচ্ছিক)
+              </Label>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={
+                    editTargetDate === getLocalDateIso(0)
+                      ? "default"
+                      : "outline"
+                  }
+                  onClick={() => setEditTargetDate(getLocalDateIso(0))}
+                >
+                  আজ
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={
+                    editTargetDate === getLocalDateIso(1)
+                      ? "default"
+                      : "outline"
+                  }
+                  onClick={() => setEditTargetDate(getLocalDateIso(1))}
+                >
+                  আগামীকাল
+                </Button>
+                {editTargetDate && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setEditTargetDate("")}
+                  >
+                    মুছুন
+                  </Button>
+                )}
+              </div>
+              <Input
+                id="prep-edit-date"
+                type="date"
+                value={editTargetDate}
+                onChange={(e) => setEditTargetDate(e.target.value)}
+                className="h-11 rounded-xl font-semibold"
+              />
+            </div>
+
+            {(editingItem?.kind === "PRACTICE" ||
+              editingItem?.kind === "MISTAKES") && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="prep-edit-count" className="font-bold">
+                    প্রশ্নসংখ্যা
+                  </Label>
+                  <Input
+                    id="prep-edit-count"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={editCount}
+                    onChange={(e) => setEditCount(e.target.value)}
+                    className="h-11 rounded-xl font-extrabold"
+                  />
+                </div>
+                {editingItem.kind === "PRACTICE" && (
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="prep-edit-diff" className="font-bold">
+                      কঠিনতা
+                    </Label>
+                    <Select
+                      value={editDifficulty}
+                      onValueChange={setEditDifficulty}
+                    >
+                      <SelectTrigger
+                        id="prep-edit-diff"
+                        className="h-11 w-full rounded-xl font-semibold"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ALL">মিশ্র</SelectItem>
+                        <SelectItem value="1">সহজ</SelectItem>
+                        <SelectItem value="3">মাঝারি</SelectItem>
+                        <SelectItem value="5">কঠিন</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="prep-edit-note" className="font-bold">
+                নিজের নোট (ঐচ্ছিক)
+              </Label>
+              <Input
+                id="prep-edit-note"
+                maxLength={280}
+                value={editNote}
+                onChange={(e) => setEditNote(e.target.value)}
+                placeholder="যেমন: অনুচ্ছেদ ১–৪৭ রিভিশন দিতে হবে"
+                className="h-11 rounded-xl"
+              />
+            </div>
+
+            <DialogFooter className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={update.isPending}
+                onClick={() => setEditingItem(null)}
+                className="rounded-xl font-bold"
+              >
+                বাতিল
+              </Button>
+              <Button
+                type="submit"
+                disabled={update.isPending}
+                className="rounded-xl font-bold"
+              >
+                {update.isPending && <Spinner data-icon="inline-start" />}
+                সংরক্ষণ করুন
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <AddPreparationDialog
         open={adding}
         onOpenChange={setAdding}
         onSaved={() => {
           setStatusState("active")
           setKindState("ALL")
+          setPinnedOnlyState(false)
           setSearch("")
           setPage(1)
-          syncUrl({ kind: "ALL", status: "active", q: "" })
+          syncUrl({ kind: "ALL", status: "active", pinnedOnly: false, q: "" })
         }}
       />
     </div>

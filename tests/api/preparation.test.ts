@@ -3,11 +3,15 @@ import { NextRequest } from "next/server"
 import { POST as login } from "@/app/api/v1/auth/login/route"
 import { GET, POST, DELETE as CLEAR_COMPLETED } from "@/app/api/v1/preparation/route"
 import { PATCH, DELETE } from "@/app/api/v1/preparation/[id]/route"
+import { GET as QB_GET } from "@/app/api/v1/question-bank/route"
+import { POST as startAttemptPost } from "@/app/api/v1/exams/[examId]/attempts/route"
+import { POST as submitAttemptPost } from "@/app/api/v1/attempts/[attemptId]/submit/route"
 import { db } from "@/lib/server/db"
 import {
   getPlatformState,
   resetPlatformState,
 } from "@/lib/server/platform-store"
+import { getHubState } from "@/lib/server/hub-store"
 import { resetPreparationMemoryStore } from "@/lib/server/preparation-service"
 import {
   createMemoryDeck,
@@ -160,7 +164,10 @@ describe("Private preparation API", () => {
       exam: 1,
       practice: 1,
       review: 0,
+      paper: 0,
+      mistakes: 0,
       completed: 1,
+      pinned: 0,
     })
     expect(filtered.data.pagination).toMatchObject({
       total: 1,
@@ -351,5 +358,140 @@ describe("Private preparation API", () => {
     const remaining = await (await GET(req("", student.token))).json()
     expect(remaining.data.counts.all).toBe(1)
     expect(remaining.data.items[0].id).toBe(second.id)
+  })
+
+  it("supports PAPER & MISTAKES kinds, live exam attempt progress, pinning, target dates, notes, and practice config editing", async () => {
+    const paper = getHubState().questionBankFolders.flatMap((f) => f.papers)[0]!
+    const paperRes = await POST(
+      req("", student.token, "POST", {
+        kind: "PAPER",
+        paperId: paper.id,
+        pinned: true,
+        targetDate: "2027-01-05",
+        note: "রিভিশন দিতে হবে",
+      })
+    )
+    expect(paperRes.status).toBe(201)
+    const paperItem = (await paperRes.json()).data.item
+    expect(paperItem).toMatchObject({
+      kind: "PAPER",
+      pinned: true,
+      targetDateIso: "2027-01-05",
+      note: "রিভিশন দিতে হবে",
+    })
+    expect(paperItem.href).toContain(`?paper=${paper.id}`)
+
+    // Question Bank papers picker endpoint returns flat searchable papers
+    const pickerRes = await QB_GET(
+      new NextRequest("http://localhost/api/v1/question-bank?papers=1&page=1&pageSize=6", {
+        headers: { authorization: `Bearer ${student.token}` },
+      })
+    )
+    expect(pickerRes.status).toBe(200)
+    expect((await pickerRes.json()).data.papers.length).toBeGreaterThan(0)
+
+    // Save MISTAKES drill + PRACTICE item
+    const mistakesRes = await POST(
+      req("", student.token, "POST", {
+        kind: "MISTAKES",
+        subjectId: "sub_bd",
+        questionCount: 15,
+      })
+    )
+    expect(mistakesRes.status).toBe(201)
+    const practice1 = (
+      await (
+        await POST(
+          req("", student.token, "POST", {
+            kind: "PRACTICE",
+            subjectId: "sub_bd",
+            questionCount: 20,
+            difficulty: 3,
+          })
+        )
+      ).json()
+    ).data.item
+    const practice2 = (
+      await (
+        await POST(
+          req("", student.token, "POST", {
+            kind: "PRACTICE",
+            subjectId: "sub_bd",
+            questionCount: 30,
+          })
+        )
+      ).json()
+    ).data.item
+
+    // Edit practice1 questionCount & note cleanly, and block colliding configKey with 409
+    const editOk = await PATCH(
+      req(`/${practice1.id}`, student.token, "PATCH", {
+        questionCount: 25,
+        difficulty: null,
+        note: "ফোকাসড সেশন",
+      }),
+      context(practice1.id)
+    )
+    expect(editOk.status).toBe(200)
+    expect((await editOk.json()).data.item).toMatchObject({
+      questionCount: 25,
+      note: "ফোকাসড সেশন",
+    })
+    const editConflict = await PATCH(
+      req(`/${practice2.id}`, student.token, "PATCH", { questionCount: 25 }),
+      context(practice2.id)
+    )
+    expect(editConflict.status).toBe(409)
+
+    // Save an exam, take & submit it -> live progress metadata reflects attempt count & readyToComplete
+    await POST(
+      req("", student.token, "POST", {
+        kind: "EXAM",
+        examId: "exam_bcs_47_live",
+      })
+    )
+    const startRes = await startAttemptPost(
+      new NextRequest("http://localhost/api/v1/exams/exam_bcs_47_live/attempts", {
+        method: "POST",
+        headers: { authorization: `Bearer ${student.token}` },
+      }),
+      { params: Promise.resolve({ examId: "exam_bcs_47_live" }) }
+    )
+    const started = (await startRes.json()).data.attempt
+    await submitAttemptPost(
+      new NextRequest(`http://localhost/api/v1/attempts/${started.id}/submit`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${student.token}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          answers: started.questions.map((q: { questionId: string }) => ({
+            questionId: q.questionId,
+            selectedOptionKey: "A",
+            firstSelectedOptionKey: "A",
+            confidence: "SURE",
+            timeSpentSec: 5,
+          })),
+        }),
+      }),
+      { params: Promise.resolve({ attemptId: started.id }) }
+    )
+
+    // Pinned paper item sorts FIRST, and exam item exposes live attemptCount >= 1 + readyToComplete
+    const allList = (await (await GET(req("", student.token))).json()).data
+    expect(allList.items[0].id).toBe(paperItem.id)
+    const examItem = allList.items.find(
+      (i: { examId?: string }) => i.examId === "exam_bcs_47_live"
+    )
+    expect(examItem?.live?.attemptCount).toBe(1)
+    expect(examItem?.live?.readyToComplete).toBe(true)
+
+    // pinnedOnly=1 returns only pinned items
+    const pinnedRes = (
+      await (await GET(req("?pinnedOnly=1", student.token))).json()
+    ).data
+    expect(pinnedRes.items).toHaveLength(1)
+    expect(pinnedRes.items[0].id).toBe(paperItem.id)
   })
 })

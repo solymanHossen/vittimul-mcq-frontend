@@ -31,6 +31,10 @@ import type {
   Topic,
   TopicMastery,
 } from "@/types/domain"
+import type {
+  PreparationItem,
+  PreparationListResponse,
+} from "@/types/preparation"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -61,13 +65,16 @@ import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   AlertCircle,
+  ArrowRight,
   Award,
   BarChart3,
   BookOpen,
   Bot,
   Calendar,
   CheckCheck,
+  ClipboardList,
   Layers,
+  Pin,
   Play,
   RefreshCw,
   SlidersHorizontal,
@@ -228,6 +235,32 @@ export function DashboardHubClient() {
     },
   })
 
+  const preparationQuery = useQuery({
+    queryKey: queryKeys.preparation.list({
+      kind: "ALL",
+      status: "active",
+      page: 1,
+    }),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<PreparationListResponse>(
+        "/preparation?kind=ALL&status=active&page=1&pageSize=3",
+        { signal }
+      )
+      return res.data
+    },
+    staleTime: 60 * 1000,
+  })
+  const activePreparationItems = (preparationQuery.data?.items ?? []).filter(
+    (item) => item.available !== false
+  )
+  const totalPreparationActive = preparationQuery.data?.counts
+    ? Math.max(
+        0,
+        preparationQuery.data.counts.all -
+          preparationQuery.data.counts.completed
+      )
+    : 0
+
   const reviewsQuery = useQuery({
     queryKey: queryKeys.reviews.all,
     refetchInterval: 60_000,
@@ -372,7 +405,10 @@ export function DashboardHubClient() {
   const handleLaunchPractice = async (
     key: string,
     payload: {
+      mode?: "CUSTOM_PRACTICE" | "FIX_IT_CUSTOM"
+      subjectId?: string
       topicId?: string
+      difficulty?: number
       maxQuestions: number
       title: string
       onSuccess?: () => void
@@ -384,8 +420,10 @@ export function DashboardHubClient() {
     setLaunchingKey(key)
     try {
       const res = await api.post<{ exam: Exam }>("/exams", {
-        mode: "CUSTOM_PRACTICE",
+        mode: payload.mode ?? "CUSTOM_PRACTICE",
+        subjectId: payload.subjectId,
         topicId: payload.topicId,
+        difficulty: payload.difficulty,
         maxQuestions: payload.maxQuestions,
         title: payload.title,
       })
@@ -1152,6 +1190,120 @@ export function DashboardHubClient() {
           </div>
         </div>
       </section>
+
+      {/* Personal Preparation Queue (shown when the student has active saved items) */}
+      {activePreparationItems.length > 0 && (
+        <section
+          aria-label="আমার প্রস্তুতি থেকে পরবর্তী কাজ"
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-col gap-3 p-4 sm:p-5"
+          )}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text">
+                <ClipboardList className="size-4" aria-hidden="true" />
+              </span>
+              <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                আমার প্রস্তুতি
+              </h2>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-bold text-muted-foreground tabular-nums">
+                {totalPreparationActive} বাকি
+              </span>
+            </div>
+            <Link
+              href="/preparation"
+              className="inline-flex items-center gap-1 text-xs font-bold text-accent-text underline-offset-4 hover:underline sm:text-sm"
+            >
+              সব দেখুন
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+            {activePreparationItems.slice(0, 3).map((item: PreparationItem) => {
+              const liveHint =
+                item.kind === "EXAM" && item.live?.inProgressAttemptId
+                  ? "চলমান পরীক্ষা"
+                  : item.kind === "EXAM" && (item.live?.attemptCount ?? 0) > 0
+                    ? `${item.live!.attemptCount} বার দেওয়া হয়েছে`
+                    : item.kind === "REVIEW" &&
+                        typeof item.live?.dueCards === "number"
+                      ? `${item.live.dueCards} বাকি · ${item.live.newCards ?? 0} নতুন`
+                      : item.kind === "MISTAKES" &&
+                          typeof item.live?.mistakeCount === "number"
+                        ? `${item.live.mistakeCount} ভুল প্রশ্ন`
+                        : typeof item.live?.masteryPercent === "number"
+                          ? `${item.live.masteryPercent}% দক্ষতা`
+                          : item.subtitle ?? ""
+
+              const isPracticeAction =
+                item.kind === "PRACTICE" || item.kind === "MISTAKES"
+              const isLaunching = launchingKey === `prep_${item.id}`
+
+              return (
+                <div
+                  key={item.id}
+                  className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/60 bg-background px-3.5 py-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      {item.pinned && (
+                        <Pin
+                          className="size-3 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <p className="truncate text-sm font-extrabold text-foreground">
+                        {item.title}
+                      </p>
+                    </div>
+                    {liveHint && (
+                      <p className="mt-0.5 truncate text-xs font-semibold text-muted-foreground tabular-nums">
+                        {liveHint}
+                      </p>
+                    )}
+                  </div>
+                  {isPracticeAction ? (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      disabled={launchingKey !== null}
+                      onClick={() =>
+                        void handleLaunchPractice(`prep_${item.id}`, {
+                          mode:
+                            item.kind === "MISTAKES"
+                              ? "FIX_IT_CUSTOM"
+                              : "CUSTOM_PRACTICE",
+                          subjectId: item.subjectId,
+                          topicId: item.topicId,
+                          difficulty: item.difficulty,
+                          maxQuestions: item.questionCount ?? 15,
+                          title: item.title,
+                        })
+                      }
+                      className="h-8 shrink-0 rounded-lg px-2.5 text-xs font-bold"
+                    >
+                      {isLaunching ? "..." : "শুরু"}
+                    </Button>
+                  ) : (
+                    <Button
+                      asChild
+                      size="xs"
+                      variant="outline"
+                      className="h-8 shrink-0 rounded-lg px-2.5 text-xs font-bold"
+                    >
+                      <Link href={item.href}>খুলুন</Link>
+                    </Button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Row 3: 3-Column Insights Bento (Daily Output | Focus Topics | Leaderboard) */}
       <DashboardActivityPanel

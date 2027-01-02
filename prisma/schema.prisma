@@ -1595,23 +1595,27 @@ model UserPaperReadState {
 }
 
 model PreparationItem {
-  id            String   @id @default(cuid()) @db.VarChar(30)
-  userId        String   @db.VarChar(30)
-  kind          String   @db.VarChar(16)
-  configKey     String   @db.VarChar(191)
-  subjectId     String?  @db.VarChar(30)
-  topicId       String?  @db.VarChar(30)
-  examId        String?  @db.VarChar(30)
-  deckId        String?  @db.VarChar(30)
-  questionCount Int?     @db.SmallInt
-  difficulty    Int?     @db.SmallInt
-  completed     Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            String    @id @default(cuid()) @db.VarChar(30)
+  userId        String    @db.VarChar(30)
+  kind          String    @db.VarChar(16)
+  configKey     String    @db.VarChar(191)
+  subjectId     String?   @db.VarChar(30)
+  topicId       String?   @db.VarChar(30)
+  examId        String?   @db.VarChar(30)
+  deckId        String?   @db.VarChar(30)
+  paperId       String?   @db.VarChar(30)
+  questionCount Int?      @db.SmallInt
+  difficulty    Int?      @db.SmallInt
+  pinned        Boolean   @default(false)
+  targetDate    DateTime? @db.Date
+  note          String?   @db.VarChar(280)
+  completed     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, configKey])
-  @@index([userId, completed, createdAt(sort: Desc)])
+  @@index([userId, completed, pinned, targetDate, createdAt(sort: Desc)], map: "prep_items_user_comp_pin_date_idx")
   @@index([userId, kind, createdAt(sort: Desc)])
   @@map("preparation_items")
 }

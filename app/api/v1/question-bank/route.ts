@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server"
 import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import { listQuestionBankPapersForPicker } from "@/lib/server/preparation-service"
 import {
   getQuestionBankLenses,
   getQuestionsByTopicOrAuthority,
@@ -29,10 +30,27 @@ async function handleGetQuestionBank(request: NextRequest) {
 
   const folderId = request.nextUrl.searchParams.get("folderId") ?? undefined
   const paperId = request.nextUrl.searchParams.get("paperId") ?? undefined
+  const papersOnly =
+    request.nextUrl.searchParams.get("papers") === "1" ||
+    request.nextUrl.searchParams.get("papers") === "true"
   const lens = (request.nextUrl.searchParams.get("lens") ?? "").trim().toLowerCase()
   const topicId = request.nextUrl.searchParams.get("topicId") ?? undefined
   const authority = request.nextUrl.searchParams.get("authority") ?? undefined
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim() || undefined
+
+  if (papersOnly) {
+    const { page, pageSize } = parsePaginationParams(
+      request.nextUrl.searchParams,
+      6,
+      30
+    )
+    const result = await listQuestionBankPapersForPicker({
+      q,
+      page,
+      pageSize,
+    })
+    return apiSuccess(result, "Question bank papers retrieved.")
+  }
 
   if (topicId || authority) {
     const isMemoryTest =

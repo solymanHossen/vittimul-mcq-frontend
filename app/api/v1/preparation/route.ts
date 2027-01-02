@@ -34,10 +34,13 @@ async function list(request: NextRequest) {
   if (!kind.success || !status.success)
     return apiError("Invalid preparation filter.", 400, "INVALID_FILTER")
   const q = (sp.get("q") ?? "").trim().slice(0, 80)
+  const pinnedOnly =
+    sp.get("pinnedOnly") === "1" || sp.get("pinnedOnly") === "true"
   return apiSuccess(
     await listPreparationItems(auth.user.id, {
       kind: kind.data,
       status: status.data,
+      pinnedOnly,
       q: q || undefined,
       ...parsePaginationParams(sp, 12, 60),
     }),

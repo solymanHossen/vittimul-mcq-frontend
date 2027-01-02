@@ -24,6 +24,7 @@ import { useWorkspaceCategory } from "@/components/platform/workspace-category-c
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
+import { SaveToPreparationButton } from "@/components/platform/save-to-preparation-button"
 import {
   AskAiQuestionButton,
   PlayQuestionAudioButton,
@@ -584,6 +585,13 @@ export function QuestionBankClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {activePaper && (
+              <SaveToPreparationButton
+                item={{ kind: "PAPER", paperId: activePaper.id }}
+                title={activePaper.title}
+                showLabel
+              />
+            )}
             <ReadingComfortPopover compact />
             {selectedAudioIds.length > 0 && (
               <Button
@@ -1160,6 +1168,10 @@ export function QuestionBankClient({
                         {paper.unitCode && (
                           <Badge variant="accent">{paper.unitCode}</Badge>
                         )}
+                        <SaveToPreparationButton
+                          item={{ kind: "PAPER", paperId: paper.id }}
+                          title={paper.title}
+                        />
                         <button
                           type="button"
                           aria-pressed={checked}
@@ -1315,6 +1327,10 @@ export function QuestionBankClient({
                         {paper.unitCode && (
                           <Badge variant="accent">{paper.unitCode}</Badge>
                         )}
+                        <SaveToPreparationButton
+                          item={{ kind: "PAPER", paperId: paper.id }}
+                          title={paper.title}
+                        />
                         <button
                           type="button"
                           aria-pressed={checked}

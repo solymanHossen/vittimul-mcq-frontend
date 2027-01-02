@@ -32,14 +32,14 @@ function jsonResponse(data: unknown, status = 200) {
   })
 }
 
-describe("PreparationClient & persisted SaveToPreparationButton", () => {
+describe("PreparationClient planner UX & persisted Toggle SaveToPreparationButton", () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     mockPush.mockReset()
     mockReplace.mockReset()
   })
 
-  it("renders unavailable items with a safe remove button instead of a broken launch CTA, and supports clearing completed items", async () => {
+  it("renders live progress, note, ready-to-complete nudge, pinning, unavailable remove, and clear completed", async () => {
     const user = userEvent.setup()
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
@@ -52,6 +52,9 @@ describe("PreparationClient & persisted SaveToPreparationButton", () => {
         if (url.includes("/preparation/item-unavail") && method === "DELETE") {
           return jsonResponse({ id: "item-unavail" })
         }
+        if (url.includes("/preparation/item-active") && method === "PATCH") {
+          return jsonResponse({ item: { id: "item-active", completed: true } })
+        }
         if (url.includes("/preparation?")) {
           return jsonResponse({
             items: [
@@ -62,7 +65,15 @@ describe("PreparationClient & persisted SaveToPreparationButton", () => {
                 subtitle: "30 min",
                 href: "/exams/exam_bcs_47_live",
                 completed: false,
+                pinned: true,
+                targetDateIso: "2027-01-05",
+                note: "সংবিধান রিভিশন দিয়ে পরীক্ষা দেব",
                 available: true,
+                live: {
+                  attemptCount: 2,
+                  bestScoreCenti: 850,
+                  readyToComplete: true,
+                },
                 createdAtMs: Date.now(),
                 updatedAtMs: Date.now(),
                 examId: "exam_bcs_47_live",
@@ -74,6 +85,9 @@ describe("PreparationClient & persisted SaveToPreparationButton", () => {
                 subtitle: "This item is no longer available.",
                 href: "/preparation",
                 completed: false,
+                pinned: false,
+                targetDateIso: null,
+                note: null,
                 available: false,
                 createdAtMs: Date.now() - 1000,
                 updatedAtMs: Date.now() - 1000,
@@ -86,7 +100,10 @@ describe("PreparationClient & persisted SaveToPreparationButton", () => {
               exam: 3,
               practice: 0,
               review: 0,
+              paper: 0,
+              mistakes: 0,
               completed: 1,
+              pinned: 1,
             },
             pagination: {
               page: 1,
@@ -108,13 +125,31 @@ describe("PreparationClient & persisted SaveToPreparationButton", () => {
     )
 
     expect(await screen.findByText("47th BCS Live Test")).toBeInTheDocument()
+    expect(screen.getByText(/Taken 2× · Best 8\.50/)).toBeInTheDocument()
+    expect(
+      screen.getByText("সংবিধান রিভিশন দিয়ে পরীক্ষা দেব")
+    ).toBeInTheDocument()
     expect(screen.getByText("উপলব্ধ নয়")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /পরীক্ষা দিন/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /আবার দিন/i })).toHaveAttribute(
       "href",
       "/exams/exam_bcs_47_live"
     )
 
-    // Unavailable item exposes direct remove button and deletes cleanly
+    // Smart ready-to-complete nudge marks completed via PATCH
+    await user.click(
+      screen.getByRole("button", { name: /কাজটি হয়েছে — সম্পন্ন মার্ক করুন/i })
+    )
+    await waitFor(() => {
+      expect(
+        fetchSpy.mock.calls.some(
+          ([u, init]) =>
+            String(u).includes("/preparation/item-active") &&
+            init?.method === "PATCH"
+        )
+      ).toBe(true)
+    })
+
+    // Unavailable item exposes direct remove button
     await user.click(screen.getByRole("button", { name: "তালিকা থেকে সরান" }))
     await waitFor(() => {
       expect(
@@ -126,7 +161,7 @@ describe("PreparationClient & persisted SaveToPreparationButton", () => {
       ).toBe(true)
     })
 
-    // Clear completed button triggers DELETE /preparation?scope=completed
+    // Clear completed triggers DELETE /preparation?scope=completed
     await user.click(screen.getByRole("button", { name: "সম্পন্নগুলো সরান" }))
     await waitFor(() => {
       expect(
@@ -139,15 +174,22 @@ describe("PreparationClient & persisted SaveToPreparationButton", () => {
     })
   })
 
-  it("shows persisted saved state on SaveToPreparationButton via PreparationSavedProvider", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      jsonResponse({
-        keys: {
-          "EXAM:exam_bcs_47_live": { id: "prep_1", completed: false },
-        },
-        activeCount: 1,
+  it("shows persisted saved state and allows 1-click unsave via PreparationSavedProvider", async () => {
+    const user = userEvent.setup()
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        const method = (init?.method ?? "GET").toUpperCase()
+        if (method === "DELETE") {
+          return jsonResponse({ id: "prep_1" })
+        }
+        return jsonResponse({
+          keys: {
+            "EXAM:exam_bcs_47_live": { id: "prep_1", completed: false },
+          },
+          activeCount: 1,
+        })
       })
-    )
 
     render(
       <QueryClientProvider client={createClient()}>
@@ -160,12 +202,20 @@ describe("PreparationClient & persisted SaveToPreparationButton", () => {
       </QueryClientProvider>
     )
 
+    const btn = await screen.findByRole("button", {
+      name: "47th BCS প্রস্তুতিতে যোগ করা হয়েছে",
+    })
+    expect(btn).toHaveAttribute("aria-pressed", "true")
+
+    await user.click(btn)
     await waitFor(() => {
       expect(
-        screen.getByRole("button", {
-          name: "47th BCS প্রস্তুতিতে যোগ করা হয়েছে",
-        })
-      ).toBeDisabled()
+        fetchSpy.mock.calls.some(
+          ([u, init]) =>
+            String(u).includes("/preparation/prep_1") &&
+            init?.method === "DELETE"
+        )
+      ).toBe(true)
     })
   })
 })

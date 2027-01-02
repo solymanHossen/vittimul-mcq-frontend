@@ -175,6 +175,7 @@ export const queryKeys = {
     list: (params: {
       kind?: string
       status?: string
+      pinnedOnly?: boolean
       q?: string
       page?: number
     }) => ["preparation", "list", params] as const,

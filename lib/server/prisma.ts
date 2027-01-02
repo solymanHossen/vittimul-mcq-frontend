@@ -3,7 +3,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 import { env } from "@/lib/env"
 
-const PRISMA_CLIENT_REVISION = "v15_preparation_items"
+const PRISMA_CLIENT_REVISION = "v16_preparation_planner"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient
